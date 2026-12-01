@@ -46,11 +46,9 @@ El código vive en un monorepo: el API en `api/` y el frontend en `web/` (pendie
 - l5-swagger exige mantener atributos; se mitiga con CI (pendiente: verificación del OpenAPI generado).
 - Con tokens de 12 horas, un dispositivo que trabaje más de ese tiempo debe volver a iniciar sesión.
 
-**Decididas y pendientes de implementar** (cada una en su propia tarea):
-1. Caducidad de 12 horas de los tokens (`expiration` de Sanctum).
-2. Swagger UI apagado en el perfil `evento`.
-3. Mensajes de validación en `es_MX` con respuestas `application/problem+json`.
-4. Alinear con PHP 8.4 la versión que declaran Composer y la CI.
+**Estado de implementación:**
+- Hecho: caducidad de 12 horas de los tokens (`expiration` de Sanctum, variable `SANCTUM_TOKEN_EXPIRATION`); Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false`); PHP 8.4 como única versión en Composer y en la CI.
+- Pendiente: mensajes de validación en `es_MX` con respuestas `application/problem+json`.
 
 ## Qué se conserva de la arquitectura anterior
 Las reglas de negocio, el borrado lógico, la bitácora, los respaldos, la impresión de hojas, el trabajo sin red en las tabletas (cola local con folio idempotente) y el tiempo real. **Tiempo real** (pantallas de jurado, maestro y pública) se resolverá en ciclos posteriores, con Laravel Reverb o consulta periódica; no se decide ahora.

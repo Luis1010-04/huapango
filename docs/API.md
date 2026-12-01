@@ -1,11 +1,11 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
 Versión 0.1 · 30-nov-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
-Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` se apaga (decisión; pendiente de implementar). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
+Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
-- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** (decisión; pendiente de implementar). **Sin sesiones ni cookies de SPA.**
+- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado recibe `401`. **Sin sesiones ni cookies de SPA.**
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403**.
 - Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español de México; los de validación (`422`), en `es_MX` dentro de la misma respuesta (pendiente de implementar).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.

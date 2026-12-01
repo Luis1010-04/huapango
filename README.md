@@ -62,10 +62,12 @@ Se eligen con `COMPOSE_PROFILES` en `.env` (o `make <objetivo> PROFILE=...`). Un
 
 Para el evento en la red local: en `.env` pon `COMPOSE_PROFILES=evento` y `HTTP_BIND=0.0.0.0`, deja
 `DB_TEST_DATABASE` vacía y ejecuta `make setup`. Pruebas, lint, análisis y `fresh` solo existen en `dev`.
-Swagger UI se apagará en `evento` (decisión tomada; pendiente de implementar).
+En `evento`, Swagger UI y su JSON no existen (Compose fija `L5_SWAGGER_ENABLED=false`):
+`/api/documentation` y `/docs` dan 404.
 
 Servicios: `db` (PostgreSQL 17, volumen `db-data`), `app`/`app-evento` (PHP-FPM 8.4, usuario no root) y
 `proxy` (Nginx sin privilegios en el puerto 8080). La base no se publica al host; usa `make psql`.
+Cada servicio tiene límite de memoria y rotación de logs (json-file, 5 archivos de 10 MB).
 El frontend se agregará como un servicio más detrás del proxy (ver comentarios en `docker-compose.yml`
 y `docker/nginx/default.conf`).
 
@@ -86,7 +88,7 @@ conserva la anterior (bórralo con `make clean VOLUMES=1`).
   `APP_DISPLAY_TIMEZONE=America/Mexico_City` (`config('app.display_timezone')`).
 - **Idioma**: `es_MX` (faker e ICU incluidos). La base usa intercalación ICU `es-MX` (la Ñ se ordena después de la N).
 - **Autenticación**: solo por token de Sanctum por dispositivo (sin sesiones ni cookies de SPA). Los tokens
-  caducarán a las 12 horas (decisión tomada; pendiente de implementar).
+  caducan a las 12 horas (`SANCTUM_TOKEN_EXPIRATION=720`, en minutos).
 
 ## Pruebas y calidad
 
@@ -99,9 +101,10 @@ make ci         # composer validate + lint + analyse + test + composer audit
 
 Una salvaguarda en `api/tests/TestCase.php` impide correr pruebas contra una base que no termine en `_test`.
 
-CI (`.github/workflows/api-ci.yml`) corre solo si cambian `api/**`, `docker-compose.yml` o el propio
-workflow: lint, análisis, pruebas (Pest con PostgreSQL 17), `composer audit` y construcción de las imágenes
-`dev` y `prod`. PHP 8.4 es la única versión soportada.
+CI (`.github/workflows/api-ci.yml`) corre en todo PR hacia `main` y `develop` y en push a esas ramas. Si
+cambian `api/**`, `docker-compose.yml`, `docker/**` o el workflow, ejecuta lint, análisis, pruebas (Pest con
+PostgreSQL 17), `composer audit` y construcción de las imágenes `dev` y `prod`. **El único check obligatorio
+es `gate`** (ver [`docs/ENTORNO.md`](docs/ENTORNO.md)). PHP 8.4 es la única versión soportada.
 
 ## Datos de desarrollo
 

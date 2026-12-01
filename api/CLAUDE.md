@@ -1,4 +1,128 @@
 <laravel-boost-guidelines>
+=== .ai/api-seguridad rules ===
+
+# Guía de API y seguridad
+
+## API
+
+- Versionada (`/api/v1`). Rutas y campos en español `snake_case`.
+- Controladores delgados; validación en `FormRequest`; casos de uso en `Actions`; reglas puras en `Domain` (todo bajo `api/app/`).
+- Respuestas con `API Resources`. Nunca modelos crudos.
+- Errores `application/problem+json` con `codigo` estable y mensajes en español de México. Los mensajes de validación también, en `es_MX` y dentro de la misma respuesta (decisión; pendiente de implementar).
+- Avisos no bloqueantes en `avisos`.
+- Altas idempotentes con `Idempotency-Key`.
+- Paginación estándar; máximo 100 por página.
+- Cada endpoint se documenta con atributos de OpenAPI al crearlo (roles, errores, ejemplos); `make docs` debe generar la especificación sin errores. Pendiente: verificación en CI de que el OpenAPI generado esté al día.
+- Los PDF se generan al momento y no se almacenan.
+
+## Autenticación y autorización
+
+- Sanctum con **un token por dispositivo** (`Authorization: Bearer`); habilidades según el rol.
+- **Sin sesiones ni cookies de SPA:** no se usa el modo *stateful* de Sanctum.
+- PIN de 6 dígitos con `Hash`; límite de intentos y bloqueo temporal; mensajes que no revelan si existe el usuario.
+- **Denegar por defecto.** Policy + habilidad del token en cada endpoint. El 403 se prueba para cada rol.
+- El capturador solo accede a parejas de **su mesa**.
+- Los tokens **caducan a las 12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`; vacío o 0 también usan 720 minutos). Además se revocan al cerrar sesión o al inactivar al usuario. Si un rol necesita tokens más largos, se resuelve por rol, sin quitar la caducidad global.
+
+## Datos personales
+
+- Hay **menores de edad**. Minimizar: no guardar copias de documentos ni fotografías; solo marcas de "recibido".
+- No registrar PIN, tokens ni datos completos en logs.
+- Datos de prueba falsos (faker `es_MX`). El CSV real del pre-registro nunca se sube al repositorio.
+- Aviso de privacidad visible para el equipo de inscripción.
+
+## Secretos
+
+- `.env` (raíz, Compose) y `api/.env` (Laravel) fuera del repositorio. Sus `.env.example` solo con ejemplos.
+- Credenciales de desarrollo se imprimen únicamente con `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`.
+- Si se filtra un secreto, se **rota**; borrar el commit no basta.
+
+## Red del evento
+
+- HTTP en red cerrada WPA2/WPA3 en el MVP. HTTPS queda como mejora.
+- Base de datos sin puertos publicados. `APP_DEBUG=false` (el perfil `evento` lo fuerza).
+- Swagger UI y su JSON no existen en el perfil `evento` (`L5_SWAGGER_ENABLED=false`, lo fija Compose).
+
+=== .ai/docker rules ===
+
+# Guía de Docker
+
+- Imágenes con **versión fija** (por ejemplo `postgres:17.12-alpine3.24`); nunca `latest`. Dependabot propondrá las actualizaciones (pendiente de configurar).
+- `api/Dockerfile` **por etapas** (`base`, `dev`, `build`, `prod`). La imagen `prod`, la del perfil `evento`, no incluye herramientas de desarrollo.
+- Ejecutar como **usuario sin privilegios**, no como `root`.
+- `HEALTHCHECK` en cada servicio; `depends_on` con condición de salud.
+- **Sin secretos en imágenes ni en el repositorio.** Variables vía `.env` (raíz, Compose) y `api/.env` (Laravel).
+- `api/.dockerignore` completo (`.git`, `.env`, `vendor/`, `node_modules`, `storage/logs`, pruebas y archivos de agentes).
+- **Volúmenes nombrados** para los datos de PostgreSQL (`db-data`); montajes del código solo en `dev`.
+- El puerto de la base de datos **no se publica** en ningún perfil (se entra con `make psql`). Si en `dev` hace falta, se publica en un `docker-compose.override.yml` local (fuera de Git) y solo en `127.0.0.1`; en `evento`, nunca.
+- `restart: unless-stopped`, límite de memoria (`mem_limit`) y rotación de logs (`json-file`, 5 archivos de 10 MB) en todos los servicios.
+- Una sola preocupación por contenedor: `db`, `app` / `app-evento` (PHP-FPM, uno por perfil), `proxy` (Nginx) y, cuando exista el frontend, `web`.
+- Usar `docker compose` (v2). Un solo `docker-compose.yml` en la raíz con **perfiles** `dev` y `evento` (uno a la vez, con `COMPOSE_PROFILES` en `.env`).
+- Las imágenes y dependencias de `composer` deben poder **empaquetarse** para trabajar sin internet (pendiente: objetivo de `make` para hacerlo).
+- Comandos dentro del contenedor con `docker compose exec app ...` (perfil `dev`), nunca en el host.
+- Probar que las imágenes construyen en CI (job `docker-build`, objetivos `dev` y `prod`).
+
+=== .ai/herramientas-mcp rules ===
+
+# Herramientas del MCP de Laravel Boost
+
+El servidor MCP `laravel-boost` está definido en `.mcp.json` (raíz) y arranca con `docker compose exec -T app php artisan boost:mcp`: corre **dentro del contenedor `app`**, así que necesita el perfil `dev` levantado (`make up`). En el perfil `evento` no existe (Boost es dependencia de desarrollo y el servicio se llama `app-evento`).
+
+Esta guía se mantiene a mano: `boost.json` tiene `"mcp": false` para que Boost no reescriba `.mcp.json`, y con eso Boost deja de generar su propia guía de herramientas.
+
+## Cómo usarlas
+
+- Las herramientas se llaman **desde el agente, por MCP**; no son comandos de terminal. Prefiérelas a alternativas manuales (comandos o lectura de archivos).
+- Si el MCP no responde (perfil `dev` abajo, contenedor reiniciándose), usa el equivalente de la tabla, **siempre con `docker compose exec app` desde la raíz**. Nunca `php`, `composer` ni `artisan` en el host.
+
+| Herramienta | Para qué | Sin MCP |
+|---|---|---|
+| `search-docs` | Documentación de Laravel y sus paquetes **en la versión instalada**. Úsala antes de cambios que dependan de APIs, configuración o sintaxis del ecosistema; omítela en cambios de solo texto. | Documentación oficial de la versión que da `docker compose exec app composer show <paquete>` |
+| `database-schema` | Tablas, columnas, índices y llaves foráneas. Úsala antes de escribir migraciones o modelos: primero con `summary`, luego con `filter` para las tablas que te interesan. | `docker compose exec app php artisan db:show` y `docker compose exec app php artisan db:table <tabla>` |
+| `database-query` | Consultas SQL **de solo lectura**. Úsala en vez de escribir SQL a mano en Tinker. | `make psql` (solo para leer) |
+| `database-connections` | Nombres de las conexiones configuradas (hoy, `pgsql`). | `docker compose exec app php artisan config:show database.connections` |
+| `get-absolute-url` | URL absoluta (esquema, host y puerto) de una ruta o ruta con nombre. Úsala antes de compartir una URL. | `APP_URL` de `api/.env` y `docker compose exec app php artisan route:list` |
+| `last-error` | Último error o excepción del backend. | `docker compose exec app tail -n 100 storage/logs/laravel.log` |
+| `read-log-entries` | Últimas N entradas del log de la aplicación (entiende entradas de varias líneas). | El mismo `tail` sobre `storage/logs/laravel.log` |
+| `browser-logs` | Log del navegador. Hoy no aplica: no hay frontend (`web/` pendiente). | — |
+| `record-rule` | Registra una regla del proyecto en `.ai/rules`. **Solo si la persona lo pide expresamente**, nunca por iniciativa propia. Dentro del contenedor esa carpeta es `api/.ai/rules/`; las guías del equipo viven en `.ai/guidelines/` de la raíz. | — |
+
+El MCP **no** expone Tinker (`boost.tinker_tool_enabled` está apagado). Para ejecutar PHP en el contexto de la aplicación: `docker compose exec app php artisan tinker --execute '...'`, con comillas simples por fuera y dobles para las cadenas de PHP. Prefiere pruebas con factories a crear datos en Tinker.
+
+## Datos
+
+- `database-query`, `database-schema` y `database-connections` leen la base de **desarrollo** (`DB_DATABASE` del `.env` de la raíz), no la de pruebas (`huapango_test`).
+- Solo lectura: los datos de negocio se cambian a través de la aplicación (acciones, seeders o pruebas), nunca con SQL suelto.
+- Aunque los datos de desarrollo son falsos, no copies registros completos de personas a respuestas, issues ni otros sistemas.
+
+## Búsqueda con `search-docs`
+
+- Pasa `packages` para acotar cuando sepas qué paquetes aplican.
+- Usa varias consultas amplias por tema: `['rate limiting', 'routing rate limiting', 'routing']`. Los resultados más relevantes salen primero.
+- No pongas el nombre del paquete en la consulta: `test resource table`, no `filament 4 test resource table`.
+- Sintaxis: palabras sueltas = Y lógico con raíces (`rate limit`); `"frase entre comillas"` = coincidencia exacta en orden; se pueden mezclar (`middleware "rate limit"`); varias consultas = O lógico (`queries=["authentication", "middleware"]`).
+- Reutiliza resultados que ya tengas en contexto en vez de repetir la búsqueda.
+
+=== .ai/postgres rules ===
+
+# Guía de PostgreSQL
+
+- Versión mayor fija (17) y **última menor disponible** al crear el entorno.
+- Fechas `timestamptz` en UTC. Dinero en `numeric(10,2)`. Nada de `float` para dinero.
+- Llaves primarias de **identidad**; llaves foráneas **siempre declaradas**.
+- Estados como `varchar` + `CHECK`; no tipos `ENUM` nativos (son difíciles de migrar).
+- Reglas de integridad **en la base**: `NOT NULL`, `UNIQUE`, `CHECK`, exclusión para rangos (`btree_gist`).
+- Índices para cada filtro y unión frecuente; GIN con `pg_trgm` para búsquedas por texto. No indexar por costumbre.
+- Texto de búsqueda normalizado (`unaccent` + minúsculas) en columnas `*_norm`.
+- Operaciones críticas en **transacción**; `SELECT … FOR UPDATE` o actualización atómica para asignaciones (tarjetas, folios).
+- **Sin `DELETE`** sobre datos de negocio. Bitácora solo de inserción (trigger).
+- Migraciones (`api/database/migrations/`): una idea por archivo, **reversibles**, sin datos de negocio. Mientras no haya nada desplegado, un cambio de esquema se hace **editando la migración original** (y `make fresh`); cuando exista una base real, solo **migraciones nuevas**.
+- Evitar bloqueos largos: en tablas grandes, crear índices con `CONCURRENTLY` (en este proyecto el volumen es pequeño, pero se documenta).
+- Usuario de la aplicación con **mínimo privilegio**; usuario de migraciones aparte (previsto para el evento: hoy hay un solo usuario, `DB_USERNAME`).
+- Respaldos con `make backup` (`pg_dump`, formato custom) programado; **probar la restauración** (`make restore`) antes del evento.
+- Pruebas siempre contra PostgreSQL real (base `huapango_test`), no SQLite.
+- No exponer el puerto fuera de la máquina (la base no publica puertos; se entra con `make psql`); contraseñas largas y generadas (`make setup` genera `DB_PASSWORD`).
+
 === foundation rules ===
 
 # Laravel Boost Guidelines
@@ -41,28 +165,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 === boost rules ===
 
 # Laravel Boost
-
-## Tools
-
-- Laravel Boost is an MCP server with tools designed specifically for this application. Prefer Boost tools over manual alternatives like shell commands or file reads.
-- Use `database-query` to run read-only queries against the database instead of writing raw SQL in tinker.
-- Use `database-schema` to inspect table structure before writing migrations or models.
-- Use `get-absolute-url` to resolve the correct scheme, domain, and port for project URLs. Always use this before sharing a URL with the user.
-- Use `browser-logs` to read browser logs, errors, and exceptions. Only recent logs are useful, ignore old entries.
-
-## Searching Documentation (IMPORTANT)
-
-- Use `search-docs` before changes that depend on Laravel ecosystem APIs, behavior, configuration, or version-specific syntax. Skip it for copy-only edits and other changes where package documentation is irrelevant. Reuse sufficient results already in context instead of searching again.
-- Pass a `packages` array to scope results when you know which packages are relevant.
-- Use multiple broad, topic-based queries: `['rate limiting', 'routing rate limiting', 'routing']`. Expect the most relevant results first.
-- Do not add package names to queries because package info is already shared. Use `test resource table`, not `filament 4 test resource table`.
-
-### Search Syntax
-
-1. Use words for auto-stemmed AND logic: `rate limit` matches both "rate" AND "limit".
-2. Use `"quoted phrases"` for exact position matching: `"infinite scroll"` requires adjacent words in order.
-3. Combine words and phrases for mixed queries: `middleware "rate limit"`.
-4. Use multiple queries for OR logic: `queries=["authentication", "middleware"]`.
 
 ## Project Rules
 

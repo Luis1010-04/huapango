@@ -5,6 +5,14 @@ use L5Swagger\CustomGeneratorInterface;
 use L5Swagger\Generator;
 use OpenApi\scan;
 
+/*
+ * Swagger UI y su JSON solo existen con L5_SWAGGER_ENABLED=true (perfil dev). Con false
+ * (perfil evento, lo fija docker-compose.yml) las rutas quedan en null y l5-swagger no
+ * las registra: /api/documentation, /docs, /docs/asset/* y el callback de OAuth2 dan 404.
+ * Generar el JSON (make docs, l5-swagger:generate) sigue funcionando.
+ */
+$swaggerHabilitado = (bool) env('L5_SWAGGER_ENABLED', true);
+
 return [
     'default' => 'default',
     'documentations' => [
@@ -17,7 +25,7 @@ return [
                 /*
                  * Route for accessing api documentation interface
                  */
-                'api' => 'api/documentation',
+                'api' => $swaggerHabilitado ? 'api/documentation' : null,
             ],
             'paths' => [
                 /*
@@ -59,12 +67,12 @@ return [
             /*
              * Route for accessing parsed swagger annotations.
              */
-            'docs' => 'docs',
+            'docs' => $swaggerHabilitado ? 'docs' : null,
 
             /*
              * Route for Oauth2 authentication callback.
              */
-            'oauth2_callback' => 'api/oauth2-callback',
+            'oauth2_callback' => $swaggerHabilitado ? 'api/oauth2-callback' : null,
 
             /*
              * Middleware allows to prevent unexpected access to API documentation.

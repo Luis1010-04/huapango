@@ -1,10 +1,5 @@
 <?php
 
-use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
-use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
-
 return [
 
     /*
@@ -12,45 +7,56 @@ return [
     | Stateful Domains
     |--------------------------------------------------------------------------
     |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
+    | Sin sesiones ni cookies de SPA: la autenticación es solo por token
+    | (Authorization: Bearer), uno por dispositivo. Ningún dominio recibe
+    | autenticación con estado (ADR-0001).
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => [],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rutas de Sanctum
+    |--------------------------------------------------------------------------
+    |
+    | false: no se registra /sanctum/csrf-cookie, que solo sirve a una SPA
+    | con cookies.
+    |
+    */
+
+    'routes' => false,
 
     /*
     |--------------------------------------------------------------------------
     | Sanctum Guards
     |--------------------------------------------------------------------------
     |
-    | This array contains the authentication guards that will be checked when
-    | Sanctum is trying to authenticate a request. If none of these guards
-    | are able to authenticate the request, Sanctum will use the bearer
-    | token that's present on an incoming request for authentication.
+    | Guards que Sanctum consulta antes del token. Vacío a propósito: no se
+    | intenta la sesión ("web") y se va directo al token Bearer.
     |
     */
 
-    'guard' => ['web'],
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------
     | Expiration Minutes
     |--------------------------------------------------------------------------
     |
-    | This value controls the number of minutes until an issued token will be
-    | considered expired. This will override any values set in the token's
-    | "expires_at" attribute, but first-party sessions are not affected.
+    | Minutos de vida de cada token desde que se emite: 720 (12 horas) por
+    | decisión del ADR-0001. Se lee de SANCTUM_TOKEN_EXPIRATION.
+    |
+    | Un valor vacío o 0 usa 720 A PROPÓSITO: un .env mal llenado no debe dejar
+    | tokens que nunca caducan. Si más adelante algún rol necesita tokens más
+    | largos (por ejemplo, la pantalla pública), se resolverá por rol, no
+    | quitando esta caducidad global. Ojo: el expires_at de cada token solo
+    | acorta este plazo; para alargarlo a un rol hará falta
+    | Sanctum::authenticateAccessTokensUsing().
     |
     */
 
-    'expiration' => null,
+    'expiration' => (int) (env('SANCTUM_TOKEN_EXPIRATION') ?: 720),
 
     /*
     |--------------------------------------------------------------------------
@@ -66,22 +72,5 @@ return [
     */
 
     'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Middleware
-    |--------------------------------------------------------------------------
-    |
-    | When authenticating your first-party SPA with Sanctum you may need to
-    | customize some of the middleware Sanctum uses while processing the
-    | request. You may change the middleware listed below as required.
-    |
-    */
-
-    'middleware' => [
-        'authenticate_session' => AuthenticateSession::class,
-        'encrypt_cookies' => EncryptCookies::class,
-        'validate_csrf_token' => ValidateCsrfToken::class,
-    ],
 
 ];

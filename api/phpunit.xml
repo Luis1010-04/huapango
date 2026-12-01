@@ -41,6 +41,7 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SEED_PRINT_CREDENTIALS" value="false" force="true"/>
+        <env name="SANCTUM_TOKEN_EXPIRATION" value="720" force="true"/>
         <env name="L5_SWAGGER_GENERATE_ALWAYS" value="false" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
