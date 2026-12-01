@@ -154,8 +154,8 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
   El sistema muestra la lista correspondiente y el CAP marca cada documento como recibido. **No se guardan copias digitales**; solo la marca de "entregado".
 - RF-INS-11 Todo integrante menor de 18 requiere firma de tutor.
 - RF-INS-12 Una pareja está en una sola categoría y un solo estilo. El sistema avisa de nombres duplicados en **todas** las mesas.
-- RF-INS-13 **Tarjetas preimpresas:** el CAP toma una, **teclea su número** y el sistema lo liga a la pareja. Protecciones: rechaza número ya entregado, avisa si está fuera del rango de su mesa, muestra el número en grande para confirmar.
-- RF-INS-14 Los números se reparten por **rangos por mesa** (Infantil, Juvenil, Adulto) con una **reserva central** en ORG o ENC. Un número entregado **nunca se reutiliza**, aunque la pareja se dé de baja. Total esperado: 300 a 450.
+- RF-INS-13 **Tarjetas preimpresas:** el CAP toma una, **teclea su número** y el sistema lo liga a la pareja. Protecciones: rechaza un número que ya esté asignado a una pareja activa, avisa si está fuera del rango de su mesa, muestra el número en grande para confirmar.
+- RF-INS-14 Los números se reparten por **rangos por mesa**: Infantil 1–250, Juvenil 251–500, Adulto 501–750, con **reserva central** 751–800 asignable solo por ENC. Total esperado: 750 (250 por categoría). Un número solo puede estar asignado a una pareja activa. Al darse de baja una pareja, su número queda libre en el sistema, pero por regla operativa no se reasigna a otra pareja salvo decisión de ENC con motivo registrado.
 - RF-INS-15 Se imprime la **hoja de confirmación y pago** (PDF generado al momento, buscando la pareja por **folio**) (2 copias por defecto: participante y archivo). Lleva datos, estilo, categoría y su origen, número de tarjeta, cuota a pagar, la leyenda "verifica la ortografía de tu nombre" y espacio de firma. Al firmar, pasa a *Confirmada*.
 - RF-INS-16 ENC revisa las categorías cambiadas a mano (filtro) antes de armar bloques.
 
@@ -231,7 +231,7 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
 - RF-PRE-04 El fallo es **inapelable**: **no existe apelación ni solicitud de revisión de calificaciones**. Solo una falla técnica comprobada puede tratarse por excepción de ENC, con acta **[PENDIENTE]**.
 
 ### 5.14 Respaldo y bitácora (M13)
-- RF-RES-01 Bitácora encadenada por hash; las hojas nunca se borran; una corrección crea un registro nuevo con motivo.
+- RF-RES-01 Bitácora encadenada por hash, pendiente de implementar (ver DATABASE.md §10); las hojas nunca se borran; una corrección crea un registro nuevo con motivo.
 - RF-RES-02 Respaldos: disco, bitácora JSONL, copia USB cada 60 s, impresión de cada hoja, laptop de reserva, UPS.
 
 ### 5.15 Pantalla pública / invitados (M14)
@@ -254,9 +254,9 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
 ---
 
 ## 6. Reglas de negocio, borrado lógico y trazabilidad
-- RN-01 **Nada se borra físicamente.** Parejas, bloques, hojas, usuarios, pagos y configuraciones cambian de estado con fecha, usuario y motivo.
+- RN-01 **Nada se borra físicamente.** Parejas, bloques, hojas, usuarios, pagos y configuraciones cambian de estado con fecha, usuario y motivo (el registro de fecha, usuario y motivo queda en la bitácora).
 - RN-02 Una pareja que no avanza queda *Eliminada de la competencia*; sus datos siguen para auditoría y certificados.
-- RN-03 Solo ENC puede reactivar una pareja o un bloque, o anular un pago, con motivo.
+- RN-03 Solo ENC puede reactivar una pareja o un bloque, o anular un pago, con motivo. Si el número de la pareja ya está asignado a otra pareja activa, ENC asigna un número libre (de preferencia de la reserva) con motivo, y queda en bitácora.
 - RN-04 Los cambios de categoría, tamaño de bloque, pasan por bloque, pagos y reactivaciones guardan valor anterior y nuevo.
 - RN-05 La configuración se bloquea al abrir el primer bloque.
 - RN-06 Sin pago no hay bloque. Sin número de tarjeta no hay pago.
@@ -307,7 +307,7 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 - RNF-04 **Offline en cliente:** cola local con reenvío idempotente.
 - RNF-05 **Usabilidad en tableta:** celdas grandes táctiles, contraste alto, pensado para estar horas sentado.
 - RNF-06 **Seguridad:** PIN por usuario, bloqueo por intentos, permisos validados en servidor, bitácora inmutable.
-- RNF-07 **Rendimiento:** respuesta menor a 1 s con 10 jurados y 450 parejas.
+- RNF-07 **Rendimiento:** respuesta menor a 1 s con 10 jurados y 750 parejas.
 - RNF-08 **Instalación:** carpeta portátil, servicio de Windows, reserva con copia lista.
 - RNF-09 **Auditoría:** cualquier cifra reproducible a mano con las hojas impresas.
 - RNF-10 **Datos personales:** se minimizan (sin copias de documentos) y se protegen con acceso por rol.
@@ -349,7 +349,7 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 4. Integrante menor de 6 años: **[SUPUESTO: no se acepta salvo autorización de ENC]**.
 5. Cortesías o exentos de pago: **[SUPUESTO: los autoriza ENC con motivo]**.
 6. ¿Usar la **CURP** para derivar la edad al día del concurso? (reduce errores de captura; requiere aviso de privacidad).
-7. Rangos de tarjetas por mesa (Infantil, Juvenil, Adulto): según el volumen esperado de cada categoría.
+7. **[RESUELTO]** Rangos de tarjetas por mesa: Infantil 1–250, Juvenil 251–500, Adulto 501–750; reserva central 751–800 asignable solo por ENC (ver RF-INS-14).
 8. Jurado presidente y quórum si falta un jurado.
 9. Alcance de la revisión general: ¿incluye las parejas por debajo de la frontera?
 10. Reunión de evaluación tras la final por estilo y categoría **[SUPUESTO]**; registro de incidencias en bitácora **[SUPUESTO]**.

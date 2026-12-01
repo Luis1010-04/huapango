@@ -32,7 +32,7 @@ Versión 1.0 · 28-nov-2026 · Alineado con `SRS.md` v1.2 y la convocatoria del 
 | **Mesa de inscripción** | Puesto donde se registra a las parejas. Hay **tres, una por categoría**; el estilo se elige en el formulario. |
 | **Capturador (CAP)** | Persona que atiende una mesa y registra a las parejas. |
 | **Tarjeta** | Tarjeta física preimpresa con el **número de pareja**. La portan los participantes y es la identificación en todo el evento. |
-| **Número de pareja / de tarjeta** | Identificador de la pareja. Se asigna en la mesa, se teclea y el sistema valida que no se repita. Nunca se reutiliza. |
+| **Número de pareja / de tarjeta** | Identificador de la pareja. Se asigna en la mesa, se teclea y el sistema valida que no se repita. Es único entre parejas activas. |
 | **Rango de tarjetas** | Bloque de números repartido a cada mesa para evitar duplicados. Hay además una reserva central. |
 | **Origen de la categoría** | Marca de quién fijó la categoría: "definida por sistema" o "definida por capturador" (con observación obligatoria). |
 | **Regla de categoría** | Se promedia la edad de los dos integrantes; si alguno excede el límite de esa categoría, se toma la del integrante mayor (ej. 16 y 18 años → Adulto). |
