@@ -109,11 +109,13 @@ es `gate`** (ver [`docs/ENTORNO.md`](docs/ENTORNO.md)). PHP 8.4 es la única ver
 ## Datos de desarrollo
 
 ```sh
-make seed SEEDER=DevelopmentSeeder
+make fresh                           # borra la base: catálogos + usuarios de desarrollo
+make seed SEEDER=DevelopmentSeeder   # solo los usuarios, sin borrar la base
 ```
 
-Solo corre con `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true` en `api/.env`; en otro caso se niega.
-Imprimirá usuarios, PIN y un token para Swagger (contenido pendiente).
+Los usuarios de desarrollo (uno por rol y tres capturadores, uno por mesa) solo se crean con `APP_ENV=local`
+y `SEED_PRINT_CREDENTIALS=true` en `api/.env`. Se imprimen usuario, rol, mesa, PIN aleatorio y un token
+`swagger-dev` para Swagger; los tokens solo se ven en ese momento.
 
 ## Respaldos
 

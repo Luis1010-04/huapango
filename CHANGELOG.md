@@ -37,9 +37,28 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   recursos.
 - Docker Compose: límite de memoria por servicio y rotación de logs (`json-file`, 5 archivos de 10 MB).
 - Pruebas de caducidad de tokens, de autenticación solo por token y de Swagger activo/apagado.
+- Base de datos del ciclo 1: `concursos`, `estilos`, `categorias`, `mesas`, `tarjetas`, `parejas`,
+  `integrantes`, `contadores` y `bitacora`, con llaves de identidad, `timestamptz`, llaves foráneas
+  compuestas por concurso, `CHECK` con nombre, exclusiones `gist` para rangos de edad y de tarjetas sin
+  traslape, índice único parcial de tarjeta por pareja activa y columnas `*_norm` generadas con
+  `normalizar_texto()` (IMMUTABLE, `unaccent` calificado; compatible con `make restore`).
+- Bitácora de solo inserción (trigger que rechaza `UPDATE` y `DELETE`).
+- Enums `Rol` (8 roles), `EstadoInscripcion`, `EstadoPareja`, `EstadoUsuario`, `OrigenCategoria` y
+  `OrigenRegistro`; modelos mínimos y factories.
+- `GenerarFolio`: folio por concurso (`NF27-00001`) con un contador atómico, sin duplicados en concurrencia.
+- `CatalogoSeeder`: NF27, 6 estilos, 3 categorías, 3 mesas (1–250, 251–500, 501–750) y tarjetas 1–800 con la
+  reserva central 751–800 sin mesa.
+- `DevelopmentSeeder` con contenido: 10 usuarios (7 roles y 3 capturadores) con PIN aleatorio y token
+  `swagger-dev`; `make fresh` los crea e imprime sus credenciales en desarrollo.
+- Pruebas de las restricciones de la base, de los seeders y suite `tests/Concurrencia` (procesos en paralelo
+  pidiendo folios), que también corre en CI.
 
 ### Changed
 
+- `users`: estructura definitiva (usuario, nombre, hash del PIN, rol, mesa, estado, bloqueo); sin `email` ni
+  `remember_token`. Su migración se editó (sin `alter`) y se renombró para correr después de `mesas`.
+- Tarjetas sin estado ni "anulada": el número es único entre parejas activas y se libera al dar de baja una
+  pareja; la corrección del número es un `UPDATE` que queda en bitácora.
 - PHP 8.4 como única versión: `composer.json` (`^8.4`, plataforma 8.4.0) y CI sin la matriz 8.3/8.4.
 - CI: corre en todo PR hacia `main` y `develop` y en push a esas ramas (antes, solo con cambios en `api/**`).
   Las actions de terceros se fijan por SHA de commit.

@@ -23,7 +23,7 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 1. Clonar el repositorio (en Windows, dentro de WSL).
 2. `make setup`.
 3. Comprobar `http://localhost:8080/up` y abrir Swagger UI en `http://localhost:8080/api/documentation`.
-4. Opcional: `make seed SEEDER=DevelopmentSeeder` para los datos de desarrollo. Requiere `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true` en `api/.env`; si no, se niega. Hoy es un esqueleto: cuando tenga contenido imprimirá usuarios, PIN y un token para usar en **Authorize**.
+4. Opcional: con `SEED_PRINT_CREDENTIALS=true` en `api/.env` (y `APP_ENV=local`), `make fresh` siembra catálogos y 10 usuarios de desarrollo, e imprime usuario, rol, mesa, PIN aleatorio y un token `swagger-dev` para usar en **Authorize**. `make seed SEEDER=DevelopmentSeeder` hace solo la parte de usuarios (sin borrar la base); fuera de esas condiciones se niega.
 
 ### Qué hace `make setup`
 1. Copia `.env.example` a `.env` (raíz) si no existe, con una `DB_PASSWORD` aleatoria y, en Linux/WSL, tu `APP_UID`/`APP_GID`.
@@ -64,7 +64,7 @@ El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy 
 | `psql` | psql en la base de la aplicación |
 | `migrate` | Ejecuta las migraciones pendientes |
 | `seed` | Ejecuta seeders (`make seed SEEDER=DevelopmentSeeder` para uno en concreto) |
-| `fresh` | Borra y recrea la base con `DatabaseSeeder` (**solo perfil `dev`**) |
+| `fresh` | Borra y recrea la base con `DatabaseSeeder` (**solo perfil `dev`**): catálogos y, con `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`, los usuarios de desarrollo con sus credenciales impresas |
 | `test` | Pest contra PostgreSQL (`make test ARGS="--filter=..."`). Solo `dev` |
 | `lint` / `lint-fix` | Revisar o corregir estilo (Pint). Solo `dev` |
 | `analyse` | Análisis estático (Larastan, nivel 8). Solo `dev` |
