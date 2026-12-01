@@ -29,3 +29,24 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   validación en `es_MX` con `application/problem+json`, cambios de esquema en la migración original hasta el
   primer despliegue, licencia propietaria y WSL2 como entorno recomendado en Windows. Las que requieren
   código quedan marcadas como pendientes de implementar.
+- CI: job `changes` (detección de cambios con `dorny/paths-filter`) y job `gate`, único check obligatorio
+  en la protección de ramas; falla si `changes` no termina bien o si algún job falla, se cancela o se omite
+  habiendo cambios relevantes.
+- `SANCTUM_TOKEN_EXPIRATION` (minutos, 720 por defecto) en `api/.env.example`.
+- `L5_SWAGGER_ENABLED` en `api/.env.example`: con `false` no existen `/api/documentation`, `/docs` ni sus
+  recursos.
+- Docker Compose: límite de memoria por servicio y rotación de logs (`json-file`, 5 archivos de 10 MB).
+- Pruebas de caducidad de tokens, de autenticación solo por token y de Swagger activo/apagado.
+
+### Changed
+
+- PHP 8.4 como única versión: `composer.json` (`^8.4`, plataforma 8.4.0) y CI sin la matriz 8.3/8.4.
+- CI: corre en todo PR hacia `main` y `develop` y en push a esas ramas (antes, solo con cambios en `api/**`).
+  Las actions de terceros se fijan por SHA de commit.
+- Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false` en Compose).
+
+### Security
+
+- Los tokens de Sanctum caducan a las 12 horas; un valor vacío o 0 también usa 720 minutos.
+- Sanctum autentica solo por token Bearer: sin dominios *stateful* ni guard de sesión, y sin el middleware
+  de cookies y CSRF de SPA.

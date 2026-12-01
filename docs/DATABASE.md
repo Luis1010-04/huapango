@@ -59,7 +59,7 @@ Restricciones: `tarjeta_desde <= tarjeta_hasta`; **rangos de tarjetas sin trasla
 Restricciones: `role` ∈ {administrador_tecnico, encargado_evento, organizador, auditor, jurado, maestro_ceremonia, capturador, cobrador}; **`(role = 'capturador')` si y solo si `mesa_id` no es nulo**.
 
 ### personal_access_tokens
-Tabla estándar de Sanctum. `name` = nombre del dispositivo, `abilities` según el rol, `expires_at` a las **12 horas** de emitirse (decisión; pendiente de implementar). Además se revocan al cerrar sesión o al inactivar al usuario.
+Tabla estándar de Sanctum. `name` = nombre del dispositivo, `abilities` según el rol. Caducan a las **12 horas** de emitirse: lo aplica la configuración global de Sanctum (`expiration`, variable `SANCTUM_TOKEN_EXPIRATION`) a partir de `created_at`, así que `expires_at` queda nulo; solo serviría para acortar el plazo de un token concreto. Además se revocan al cerrar sesión o al inactivar al usuario.
 
 ### tarjetas
 `id`, `concurso_id`, `numero`, `mesa_id` (nulo = reserva central), `estado` (`libre`/`asignada`/`anulada`), `motivo_anulacion`, timestamps. Único `(concurso_id, numero)`. Se **precargan** del 1 a `total_tarjetas` con el seeder, según los rangos de las mesas.

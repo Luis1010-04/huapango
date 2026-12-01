@@ -45,11 +45,11 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 | `app-evento` | `evento` | PHP-FPM 8.4, imagen inmutable sin dependencias de desarrollo (volumen `api-storage`) | Interno (9000) |
 | `proxy` | `dev`, `evento` | Nginx sin privilegios | `HTTP_BIND:HTTP_PORT` → 8080 (por defecto `127.0.0.1:8080`) |
 
-El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy está comentado en `docker-compose.yml`. Todos los servicios usan `restart: unless-stopped`.
+El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy está comentado en `docker-compose.yml`. Todos los servicios usan `restart: unless-stopped`, rotación de logs (`json-file`, 5 archivos de 10 MB) y un límite de memoria (`mem_limit`): `db` 1g, `app` 2g (Larastan corre con `--memory-limit=1G` y Composer usa ese contenedor), `app-evento` 1g y `proxy` 128m.
 
 **Perfiles** (uno a la vez, con `COMPOSE_PROFILES` en `.env` o `make <objetivo> PROFILE=dev|evento`):
 - `dev`: código montado, dependencias de desarrollo, `APP_ENV` de `api/.env`, proxy solo en `127.0.0.1`. Swagger UI disponible. Pruebas, lint, análisis y `fresh` solo existen aquí.
-- `evento`: imagen inmutable (OPcache sin revalidar), `APP_ENV=production` y `APP_DEBUG=false` forzados por Compose. Swagger UI apagado (decisión; pendiente de implementar).
+- `evento`: imagen inmutable (OPcache sin revalidar), `APP_ENV=production` y `APP_DEBUG=false` forzados por Compose. Swagger UI y su JSON no existen: Compose fija `L5_SWAGGER_ENABLED=false` y `/api/documentation` y `/docs` dan 404.
 
 ## 4. Objetivos de `make`
 | Objetivo | Para qué |
@@ -74,7 +74,7 @@ El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy 
 | `restore` | `make restore FILE=backups/<archivo>.dump` (pide confirmación, o `CONFIRM=yes`) |
 | `clean` | Elimina contenedores, red y cachés locales. `VOLUMES=1` borra también la base (pide confirmación) |
 
-Pendientes (todavía no existen): un objetivo para empaquetar imágenes y dependencias para trabajar sin internet (§8) y otro que verifique que el OpenAPI generado está al día.
+Pendientes (todavía no existen): un objetivo para empaquetar imágenes y dependencias para trabajar sin internet (§8) y otro que verifique que el OpenAPI generado está al día. Además, `make setup` y `make up` imprimen la URL de Swagger también en el perfil `evento`, donde da 404.
 
 ### Comandos sin objetivo de `make`
 Artisan y Composer se ejecutan **siempre dentro del contenedor**, desde la raíz:
@@ -111,7 +111,9 @@ Si cambias `DB_PASSWORD` después de crear el volumen, PostgreSQL conserva la an
 | `APP_LOCALE=es_MX`, `APP_FALLBACK_LOCALE=en`, `APP_FAKER_LOCALE=es_MX` | Idioma. Sin traducciones propias, los mensajes caen al respaldo `en` (pendiente: validación en `es_MX`) |
 | `DB_CONNECTION=pgsql`, `DB_HOST=db`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Solo cuentan fuera de Docker (por ejemplo, en CI); dentro, Compose las sustituye por las de la raíz |
 | `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `CACHE_STORE=database` | API sin estado: sin sesiones (autenticación solo por token) ni colas persistentes por ahora |
+| `SANCTUM_TOKEN_EXPIRATION` | Caducidad de los tokens en minutos desde que se emiten: `720` (12 horas). Vacío o `0` también usan 720 (no hay tokens sin caducidad) |
 | `SEED_PRINT_CREDENTIALS` | `true` solo en desarrollo; junto con `APP_ENV=local` habilita `DevelopmentSeeder` |
+| `L5_SWAGGER_ENABLED` | `true` en desarrollo. Con `false` no existen `/api/documentation`, `/docs` ni sus recursos (404); Compose lo fuerza a `false` en `evento` |
 | `L5_SWAGGER_GENERATE_ALWAYS` | `true` en desarrollo; Compose lo fuerza a `false` en `evento` |
 
 El resto (`LOG_*`, `BCRYPT_ROUNDS`, `MAIL_MAILER`, …) conserva los valores del ejemplo.
@@ -121,7 +123,6 @@ El resto (`LOG_*`, `BCRYPT_ROUNDS`, `MAIL_MAILER`, …) conserva los valores del
 |---|---|
 | `CONCURSO_CLAVE=NF27` | Concurso activo |
 | `LOGIN_MAX_INTENTOS`, `LOGIN_BLOQUEO_MINUTOS` | Protección del PIN (5 y 5 por defecto) |
-| Caducidad de tokens de Sanctum | **12 horas** (decisión). Se fija en `expiration` de `api/config/sanctum.php` (720 minutos) al implementarlo |
 
 ## 6. Archivos del repositorio
 - `.gitattributes` y `.editorconfig`: fuerzan saltos de línea **LF**, aunque Git tenga `core.autocrlf=true`. Si no, los scripts fallan dentro de los contenedores.
@@ -171,6 +172,7 @@ En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímer
 | `bad interpreter` o `^M` | Saltos de línea CRLF |
 | Puerto ocupado | Otro servicio en el `HTTP_PORT` (8080); cámbialo en `.env` |
 | Docker se queda sin memoria | Limitar o aumentar la memoria de WSL2 |
+| Un contenedor se reinicia solo (`OOMKilled` en `docker inspect`) | Superó su `mem_limit`; súbelo en `docker-compose.yml` |
 | No aparece Swagger | Falta `make docs`, `L5_SWAGGER_GENERATE_ALWAYS`, o estás en el perfil `evento` |
 | `additional privileges requested: --allow=fs.read=...` al construir | Git Bash con la unidad en minúscula; ver §1 |
 | `ERROR: falta ... en api/vendor/bin` | Faltan las dependencias de desarrollo: `make setup` |

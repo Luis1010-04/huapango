@@ -41,9 +41,9 @@ Los documentos cambian con el proyecto. Un cambio de reglas se hace por PR **sob
 | Entorno | Docker Compose + Makefile. Windows: repositorio **dentro de WSL2 (Ubuntu)**; Git Bash es solo la alternativa |
 | Licencia | Código propietario (`proprietary`) |
 
-**Decididas y pendientes de implementar** (no las des por hechas; cada una llega en su propia tarea):
-- Caducidad de 12 horas de los tokens de Sanctum.
-- Swagger UI apagado en el perfil `evento`.
+**Ya implementadas:** caducidad de 12 horas de los tokens (`SANCTUM_TOKEN_EXPIRATION`, en minutos; vacío o 0 usan 720) y Swagger UI apagado en el perfil `evento` (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` no existen).
+
+**Decidida y pendiente de implementar** (no la des por hecha; llega en su propia tarea):
 - Mensajes de validación en español de México (`es_MX`) dentro de respuestas `application/problem+json`.
 
 ## 5. Comandos (siempre vía `make`, desde la raíz; ver [`docs/ENTORNO.md`](docs/ENTORNO.md))
@@ -106,7 +106,7 @@ docker compose exec app php artisan boost:update
 - Ramas: `main` (estable, solo desde `develop` con etiqueta) y `develop` (integración). Trabajo en `feature/…`, `fix/…`, `docs/…`.
 - **Todo por PR.** Nunca commits directos a `main` ni `develop`.
 - Commits en **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`), descripción en español y alcance cuando aplique (`feat(api): …`, `chore(infra): …`).
-- Cada PR actualiza [`CHANGELOG.md`](CHANGELOG.md) (sección *Unreleased*) y pasa `make ci`.
+- Cada PR actualiza [`CHANGELOG.md`](CHANGELOG.md) (sección *Unreleased*), pasa `make ci` y el check `gate` de CI (el único obligatorio).
 - Un PR hace una cosa y es revisable (idealmente menos de 400 líneas).
 - Detalles en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

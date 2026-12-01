@@ -17,7 +17,7 @@
 - PIN de 6 dígitos con `Hash`; límite de intentos y bloqueo temporal; mensajes que no revelan si existe el usuario.
 - **Denegar por defecto.** Policy + habilidad del token en cada endpoint. El 403 se prueba para cada rol.
 - El capturador solo accede a parejas de **su mesa**.
-- Los tokens **caducan a las 12 horas** de emitirse (decisión; pendiente de implementar). Además se revocan al cerrar sesión o al inactivar al usuario.
+- Los tokens **caducan a las 12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`; vacío o 0 también usan 720 minutos). Además se revocan al cerrar sesión o al inactivar al usuario. Si un rol necesita tokens más largos, se resuelve por rol, sin quitar la caducidad global.
 
 ## Datos personales
 - Hay **menores de edad**. Minimizar: no guardar copias de documentos ni fotografías; solo marcas de "recibido".
@@ -33,4 +33,4 @@
 ## Red del evento
 - HTTP en red cerrada WPA2/WPA3 en el MVP. HTTPS queda como mejora.
 - Base de datos sin puertos publicados. `APP_DEBUG=false` (el perfil `evento` lo fuerza).
-- Swagger UI apagado en el perfil `evento` (decisión; pendiente de implementar).
+- Swagger UI y su JSON no existen en el perfil `evento` (`L5_SWAGGER_ENABLED=false`, lo fija Compose).
