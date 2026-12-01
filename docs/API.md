@@ -1,6 +1,6 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.1 · 30-nov-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
+Versión 0.2 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
 Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
 
 ## 1. Convenciones
@@ -9,7 +9,8 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403**.
 - Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español de México; los de validación (`422`), en `es_MX` dentro de la misma respuesta (pendiente de implementar).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.
-- Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`.
+- Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`. La clave es única **por capturador** (la base guarda `(registrada_por, idempotency_key)`): la de otro capturador nunca devuelve una pareja ajena.
+- Las parejas se identifican por **folio** en las rutas (`/parejas/{folio}`); el `uuid` de la base es interno.
 - Listas con paginación: `page`, `per_page` (máx. 100) y bloque `meta`.
 - Límite de peticiones: estricto en `/auth/login`, estándar en el resto.
 
@@ -32,7 +33,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 | GET | `/catalogos/estilos` | Capturador | Estilos activos. |
 | GET | `/catalogos/categorias` | Capturador | Categorías con rangos de edad. |
 | GET | `/mesa` | Capturador | Mesa propia: categoría, rango de tarjetas, disponibles. |
-| GET | `/tarjetas/{numero}` | Capturador | Estado de una tarjeta: `libre`, `asignada`, `anulada`, y si está fuera del rango de la mesa. |
+| GET | `/tarjetas/{numero}` | Capturador | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
 | GET | `/sugerencias/municipios?q=` | Capturador | Valores ya capturados (autocompletar). |
 | GET | `/sugerencias/grupos?q=` | Capturador | Ídem para grupos. |
 
@@ -43,7 +44,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 | POST | `/parejas` | Capturador | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
 | GET | `/parejas` | Capturador | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
 | GET | `/parejas/{folio}` | Capturador | Detalle. |
-| PATCH | `/parejas/{folio}` | Capturador | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. |
+| PATCH | `/parejas/{folio}` | Capturador | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
 | POST | `/parejas/{folio}/verificar-documentos` | Capturador | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
 | POST | `/parejas/{folio}/marcar-hoja-impresa` | Capturador | Pasa a `hoja_impresa`. |
 | POST | `/parejas/{folio}/confirmar` | Capturador | Pasa a `confirmada` (hoja firmada). |
@@ -62,7 +63,7 @@ Campos:
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
 2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto).
-3. La tarjeta debe existir y estar `libre`; si no, `422` (`tarjeta_ocupada` o `tarjeta_inexistente`). Fuera del rango de la mesa es **aviso**, no error.
+3. La tarjeta debe existir y estar `libre` (ninguna pareja **activa** la tiene); si no, `422` (`tarjeta_ocupada` o `tarjeta_inexistente`). Fuera del rango de la mesa es **aviso**, no error. Los números de la reserva central (751–800) solo los asigna `encargado_evento` (regla pendiente de implementar). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
 **Avisos posibles:** `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa`, `tarjeta_fuera_de_rango`.
@@ -79,9 +80,11 @@ Reglas:
 | Rol | Habilidades en el ciclo 1 |
 |---|---|
 | capturador | `registro:leer`, `registro:escribir` |
-| todos los demás | solo `auth:*` (reciben 403 en registro) |
+| todos los demás | ninguna (reciben 403 en registro) |
+
+Las habilidades salen de `App\Enums\Rol::habilidades()`. `/auth/login` es público, y `/auth/logout` y `/auth/me` solo exigen un token válido: no piden ninguna habilidad, así que funcionan para cualquier rol. Sanctum compara las habilidades de forma literal (`auth:*` no sería un comodín), por eso no se usa.
 
 La **prueba de matriz de permisos** recorre rol × endpoint y compara con [`SRS.md`](SRS.md) §7.
 
 ## 7. Credenciales de desarrollo
-`make seed SEEDER=DevelopmentSeeder` ejecuta el seeder de desarrollo, que imprimirá una tabla con usuario, rol, PIN y token por dispositivo `swagger-dev` (hoy es un esqueleto sin contenido). Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; en cualquier otro caso el seeder se niega. `make setup` no siembra, y `make fresh` solo ejecuta `DatabaseSeeder`. Los tokens se guardan con hash, así que se ven solo en ese momento, y caducan a las 12 horas.
+`make fresh` (o `make seed SEEDER=DevelopmentSeeder`) crea los 10 usuarios de desarrollo (uno por rol y tres capturadores, uno por mesa) e imprime una tabla con usuario, rol, mesa, PIN y token por dispositivo `swagger-dev`. Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; si no, `make fresh` solo siembra catálogos y `DevelopmentSeeder` llamado directamente se niega. Los PIN son aleatorios en cada corrida. `make setup` no siembra. Los tokens se guardan con hash, así que se ven solo en ese momento, y caducan a las 12 horas.

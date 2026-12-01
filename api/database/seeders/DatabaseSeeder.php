@@ -10,12 +10,16 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Datos base de la aplicación (catálogos), comunes a todos los entornos.
-     * Se completan con los documentos del dominio. Los datos de desarrollo
-     * viven aparte en DevelopmentSeeder (make seed SEEDER=DevelopmentSeeder).
+     * Catálogos, comunes a todos los entornos. Los usuarios de desarrollo (con sus credenciales
+     * impresas en consola) solo se crean si APP_ENV=local y SEED_PRINT_CREDENTIALS=true; así
+     * make fresh los incluye en desarrollo y nunca en el evento ni en pruebas.
      */
     public function run(): void
     {
-        //
+        $this->call(CatalogoSeeder::class);
+
+        if (DevelopmentSeeder::permitido()) {
+            $this->call(DevelopmentSeeder::class);
+        }
     }
 }

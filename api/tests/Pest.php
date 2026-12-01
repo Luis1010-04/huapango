@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /*
@@ -11,17 +14,44 @@ use Tests\TestCase;
 | Las pruebas de Feature arrancan Laravel y usan RefreshDatabase contra PostgreSQL
 | (base huapango_test, ver phpunit.xml).
 |
+| Las de Concurrencia lanzan procesos PHP aparte, cada uno con su conexión: no verían datos dentro
+| de la transacción sin confirmar de RefreshDatabase, así que confirman sus datos y cada prueba
+| borra al terminar exactamente las filas que creó. No se usa DatabaseTruncation: la bitácora
+| rechaza TRUNCATE (también en cascada desde concursos o users).
+|
+| Las migraciones corren una sola vez por proceso, con la misma marca que usa RefreshDatabase.
+|
 */
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+pest()->extend(TestCase::class)
+    ->beforeEach(function () {
+        if (! RefreshDatabaseState::$migrated) {
+            $this->artisan('migrate:fresh');
+            RefreshDatabaseState::$migrated = true;
+        }
+    })
+    ->in('Concurrencia');
+
 /*
 |--------------------------------------------------------------------------
 | Funciones de apoyo
 |--------------------------------------------------------------------------
 */
+
+/**
+ * Comprueba que PostgreSQL rechaza $accion por la restricción (o el trigger) $restriccion.
+ *
+ * La acción corre en un savepoint (DB::transaction anidada): tras el error, la transacción de
+ * RefreshDatabase sigue usable y la prueba puede verificar que no cambió nada.
+ */
+function esperarRechazo(string $restriccion, Closure $accion): void
+{
+    expect(fn () => DB::transaction($accion))->toThrow(QueryException::class, $restriccion);
+}
 
 /**
  * Ejecuta $callback con la variable de entorno $nombre fijada (o quitada, si $valor es null)
