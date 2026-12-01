@@ -11,8 +11,8 @@
 - [ ] Cumple el SRS (o el SRS se actualizó en este PR)
 - [ ] Permisos por rol probados (incluida la matriz)
 - [ ] Sin borrados físicos; bitácora donde corresponde
-- [ ] Migración nueva y reversible, sin datos dentro
-- [ ] Endpoint documentado en Swagger y JSON actualizado
+- [ ] Migraciones reversibles y sin datos dentro (antes del primer despliegue se edita la original; con base real, migración nueva)
+- [ ] Endpoint documentado con atributos de OpenAPI y `make docs` sin errores
 - [ ] `make ci` pasa en local
 - [ ] `CHANGELOG.md` actualizado
 - [ ] Sin secretos ni datos personales reales

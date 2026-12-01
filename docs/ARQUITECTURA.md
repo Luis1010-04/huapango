@@ -1,5 +1,7 @@
 # Sistema de Gestión de Concursos de Huapango — Arquitectura del MVP
 
+> **Nota (1-dic-2026):** el stack de este documento (Node.js + Fastify, SQLite, migraciones `.sql`, Vitest) está **reemplazado por el [ADR-0001](adr/0001-stack-laravel-postgres-docker.md)** (Laravel 13, PHP 8.4, PostgreSQL 17, Docker); de aquí solo siguen vigentes las reglas de negocio.
+
 **Versión 0.3** · Complementa `SRS.md` v1.2 y `REQUERIMIENTOS.md` v0.4 (qué hace) y `DISENO.md` (cómo se ve).
 **Servidor:** laptop con Windows · **Red:** local, sin internet · **Dispositivos:** navegadores en tabletas, celulares y laptops.
 

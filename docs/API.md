@@ -1,13 +1,13 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.1 · 30-nov-2026 · Complementa `SRS.md` v1.2 (§5.3) y `DATABASE.md`.
-Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger). Sin código: contrato de diseño.
+Versión 0.1 · 30-nov-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
+Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` se apaga (decisión; pendiente de implementar). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
-- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo.
+- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** (decisión; pendiente de implementar). **Sin sesiones ni cookies de SPA.**
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403**.
-- Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español.
+- Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español de México; los de validación (`422`), en `es_MX` dentro de la misma respuesta (pendiente de implementar).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.
 - Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`.
 - Listas con paginación: `page`, `per_page` (máx. 100) y bloque `meta`.
@@ -81,7 +81,7 @@ Reglas:
 | capturador | `registro:leer`, `registro:escribir` |
 | todos los demás | solo `auth:*` (reciben 403 en registro) |
 
-La **prueba de matriz de permisos** recorre rol × endpoint y compara con `SRS.md` §7.
+La **prueba de matriz de permisos** recorre rol × endpoint y compara con [`SRS.md`](SRS.md) §7.
 
 ## 7. Credenciales de desarrollo
-`make setup` y `make fresh` ejecutan el seeder de desarrollo, que imprime una tabla con usuario, rol, PIN y token por dispositivo `swagger-dev`. Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; en cualquier otro caso el seeder se niega. Los tokens se guardan con hash, así que se ven solo en ese momento.
+`make seed SEEDER=DevelopmentSeeder` ejecuta el seeder de desarrollo, que imprimirá una tabla con usuario, rol, PIN y token por dispositivo `swagger-dev` (hoy es un esqueleto sin contenido). Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; en cualquier otro caso el seeder se niega. `make setup` no siembra, y `make fresh` solo ejecuta `DatabaseSeeder`. Los tokens se guardan con hash, así que se ven solo en ese momento, y caducan a las 12 horas.

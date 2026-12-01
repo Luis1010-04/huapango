@@ -1,7 +1,7 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.1 · 30-nov-2026 · Complementa `SRS.md` v1.2 (§5.3, §6) y `adr/0001`.
-Motor: PostgreSQL 17. Migraciones de Laravel. Sin código: aquí solo el diseño.
+Versión 0.1 · 30-nov-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Sin código: aquí solo el diseño.
 
 ## 1. Convenciones
 - Tablas y columnas en **español `snake_case`**, plural para tablas (`parejas`), salvo `users` y `personal_access_tokens`, que mantienen el nombre del framework.
@@ -11,6 +11,7 @@ Motor: PostgreSQL 17. Migraciones de Laravel. Sin código: aquí solo el diseño
 - **Borrado lógico:** columna `estado` y datos de inactivación; **no** se usa `SoftDeletes`. Ninguna tabla de negocio permite `DELETE`.
 - `concurso_id` en todas las tablas de negocio, para reutilizar el sistema en otros concursos o ediciones.
 - Texto normalizado (`*_norm`): minúsculas, sin acentos, espacios colapsados. Sirve para duplicados, sugerencias y repartir bloques.
+- **Cambios de esquema:** mientras no haya nada desplegado, se edita la migración original (y se recrea la base con `make fresh`); cuando exista una base real, solo migraciones nuevas.
 
 ## 2. Extensiones
 `unaccent` (normalizar), `pg_trgm` (sugerencias y duplicados), `btree_gist` (evitar rangos traslapados). Se activan en la primera migración; vienen en la imagen oficial.
@@ -58,7 +59,7 @@ Restricciones: `tarjeta_desde <= tarjeta_hasta`; **rangos de tarjetas sin trasla
 Restricciones: `role` ∈ {administrador_tecnico, encargado_evento, organizador, auditor, jurado, maestro_ceremonia, capturador, cobrador}; **`(role = 'capturador')` si y solo si `mesa_id` no es nulo**.
 
 ### personal_access_tokens
-Tabla estándar de Sanctum. `name` = nombre del dispositivo, `abilities` según el rol, `expires_at` nulo (no caducan; se revocan).
+Tabla estándar de Sanctum. `name` = nombre del dispositivo, `abilities` según el rol, `expires_at` a las **12 horas** de emitirse (decisión; pendiente de implementar). Además se revocan al cerrar sesión o al inactivar al usuario.
 
 ### tarjetas
 `id`, `concurso_id`, `numero`, `mesa_id` (nulo = reserva central), `estado` (`libre`/`asignada`/`anulada`), `motivo_anulacion`, timestamps. Único `(concurso_id, numero)`. Se **precargan** del 1 a `total_tarjetas` con el seeder, según los rangos de las mesas.
@@ -123,6 +124,8 @@ Regla: un número entregado **nunca se reutiliza**; si algo se anula, queda `anu
 - **Folio:** incrementar `contadores` con bloqueo de fila. Se aceptan saltos, no duplicados.
 
 ## 9. Seeders (idempotentes)
+Los catálogos (concurso, estilos, categorías, mesas, tarjetas) van en `DatabaseSeeder`. Los usuarios de desarrollo van en `DevelopmentSeeder` (`make seed SEEDER=DevelopmentSeeder`), que solo corre con `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`.
+
 - **Concurso 2027:** clave `NF27`, 5 y 6 de febrero de 2027, corte de edad 5-feb-2027, cuota $300, 450 tarjetas, diferencia de edad 4.
 - **Estilos** (orden de la convocatoria): Tamaulipeco, Veracruzano, Queretano, Hidalguense, Potosino, Poblano.
 - **Categorías:** Infantil 6–12, Juvenil 13–17, Adulto 18 en adelante.

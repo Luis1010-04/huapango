@@ -9,9 +9,9 @@
 - Texto de búsqueda normalizado (`unaccent` + minúsculas) en columnas `*_norm`.
 - Operaciones críticas en **transacción**; `SELECT … FOR UPDATE` o actualización atómica para asignaciones (tarjetas, folios).
 - **Sin `DELETE`** sobre datos de negocio. Bitácora solo de inserción (trigger).
-- Migraciones: una idea por archivo, **reversibles**, sin datos de negocio, nunca se edita una ya integrada.
+- Migraciones (`api/database/migrations/`): una idea por archivo, **reversibles**, sin datos de negocio. Mientras no haya nada desplegado, un cambio de esquema se hace **editando la migración original** (y `make fresh`); cuando exista una base real, solo **migraciones nuevas**.
 - Evitar bloqueos largos: en tablas grandes, crear índices con `CONCURRENTLY` (en este proyecto el volumen es pequeño, pero se documenta).
-- Usuario de la aplicación con **mínimo privilegio**; usuario de migraciones aparte.
-- Respaldos con `pg_dump` programado; **probar la restauración** antes del evento.
-- Pruebas siempre contra PostgreSQL real, no SQLite.
-- No exponer el puerto fuera de la máquina; contraseñas largas y generadas.
+- Usuario de la aplicación con **mínimo privilegio**; usuario de migraciones aparte (previsto para el evento: hoy hay un solo usuario, `DB_USERNAME`).
+- Respaldos con `make backup` (`pg_dump`, formato custom) programado; **probar la restauración** (`make restore`) antes del evento.
+- Pruebas siempre contra PostgreSQL real (base `huapango_test`), no SQLite.
+- No exponer el puerto fuera de la máquina (la base no publica puertos; se entra con `make psql`); contraseñas largas y generadas (`make setup` genera `DB_PASSWORD`).

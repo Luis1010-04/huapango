@@ -1,116 +1,171 @@
 # Entorno de trabajo
 
-Versión 0.1 · 30-nov-2026. Sin código: pasos, objetivos de `make` y reglas.
+Versión 0.2 · 1-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos que mandan son el [`Makefile`](../Makefile), [`docker-compose.yml`](../docker-compose.yml) y los dos `.env.example`; si este documento difiere de ellos, hay que corregir este documento.
 
-## 1. Requisitos (Windows)
-1. Windows 10/11 con **WSL2** y una distribución **Ubuntu**.
-2. **Docker Desktop** con integración WSL2 activada para Ubuntu.
-3. **Git**, dentro de WSL.
-4. `make`, dentro de WSL (`build-essential`).
-5. Un editor con soporte WSL (VS Code o PhpStorm).
+## 1. Requisitos
 
-**Regla clave:** clona el repositorio **dentro del sistema de archivos de WSL** (por ejemplo `~/proyectos/huapango-api`), no en `C:\`. En `C:\` la lectura de archivos desde Docker es mucho más lenta.
+### Windows (forma recomendada: WSL2)
+1. Windows 10/11 con **WSL2** y una distribución **Ubuntu** (`wsl --install -d Ubuntu`).
+2. **Docker Desktop** con backend WSL2 y la integración activada para Ubuntu.
+3. **Git** y **`make`**, dentro de Ubuntu (`sudo apt install git make`).
+4. Un editor con soporte WSL (VS Code con la extensión WSL, o PhpStorm).
 
-Linux: Docker Engine + Docker Compose v2 + `make`.
+**Regla clave:** clona y trabaja el repositorio **dentro del sistema de archivos de WSL** (por ejemplo `~/proyectos/huapango`), no en `C:\` ni en `/mnt/c/...`. Ahí los volúmenes montados son mucho más rápidos y los permisos coinciden (`make setup` pone tu `APP_UID`/`APP_GID` en `.env`).
+
+**Solución alterna: Git Bash.** Funciona con el `make` nativo de Windows (por ejemplo `winget install ezwinports.make`). Si `docker compose build` falla con `additional privileges requested: --allow=fs.read=...`, la terminal arrancó con la unidad en minúscula (`c:\`, pasa en la terminal de VS Code): entra con `cd "C:/ruta/al/huapango"` (C mayúscula). Es un bug de Compose/buildx con la letra de unidad.
+
+### Linux
+Docker Engine con Compose v2 y GNU Make.
+
+No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contenedores.
 
 ## 2. Primer arranque
-1. Clonar el repositorio.
+1. Clonar el repositorio (en Windows, dentro de WSL).
 2. `make setup`.
-3. Abrir `http://localhost:8080/api/documentation` y pulsar **Authorize** con el token del usuario deseado.
+3. Comprobar `http://localhost:8080/up` y abrir Swagger UI en `http://localhost:8080/api/documentation`.
+4. Opcional: `make seed SEEDER=DevelopmentSeeder` para los datos de desarrollo. Requiere `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true` en `api/.env`; si no, se niega. Hoy es un esqueleto: cuando tenga contenido imprimirá usuarios, PIN y un token para usar en **Authorize**.
 
 ### Qué hace `make setup`
-1. Copia `.env.example` a `.env` si no existe.
-2. Genera `APP_KEY` y las contraseñas de la base de datos, y las escribe en `.env`.
-3. Construye las imágenes y levanta los servicios.
-4. Espera a que la base de datos esté sana.
-5. Ejecuta migraciones y seeders.
-6. Imprime **una sola vez** usuarios, PIN y tokens de desarrollo (solo en `local`).
-7. Genera el JSON de Swagger.
+1. Copia `.env.example` a `.env` (raíz) si no existe, con una `DB_PASSWORD` aleatoria y, en Linux/WSL, tu `APP_UID`/`APP_GID`.
+2. Copia `api/.env.example` a `api/.env` si no existe.
+3. Construye las imágenes del perfil activo.
+4. En el perfil `dev`, instala las dependencias de Composer en `api/vendor`.
+5. Genera `APP_KEY` en `api/.env` si está vacía.
+6. Levanta los servicios y espera a que estén sanos.
+7. Ejecuta las migraciones.
+8. Genera la especificación OpenAPI (Swagger).
+
+`make setup` **no** ejecuta seeders.
 
 ## 3. Servicios de Docker
-| Servicio | Función | Puerto |
-|---|---|---|
-| `app` | PHP-FPM con la aplicación | interno |
-| `web` | Nginx | 8080 |
-| `db` | PostgreSQL 17 | solo `127.0.0.1:5432` en `dev`; **sin publicar** en `evento` |
+| Servicio | Perfil | Función | Puerto |
+|---|---|---|---|
+| `db` | `dev`, `evento` | PostgreSQL 17 (volumen `db-data`) | **No se publica**; se entra con `make psql` |
+| `app` | `dev` | PHP-FPM 8.4 con el código montado desde `api/` y dependencias de desarrollo | Interno (9000) |
+| `app-evento` | `evento` | PHP-FPM 8.4, imagen inmutable sin dependencias de desarrollo (volumen `api-storage`) | Interno (9000) |
+| `proxy` | `dev`, `evento` | Nginx sin privilegios | `HTTP_BIND:HTTP_PORT` → 8080 (por defecto `127.0.0.1:8080`) |
 
-**Perfiles:** `dev` (código montado, depuración, puerto de base de datos en local) y `evento` (código dentro de la imagen, sin depuración, reinicio automático, sin puertos de base de datos).
+El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy está comentado en `docker-compose.yml`. Todos los servicios usan `restart: unless-stopped`.
+
+**Perfiles** (uno a la vez, con `COMPOSE_PROFILES` en `.env` o `make <objetivo> PROFILE=dev|evento`):
+- `dev`: código montado, dependencias de desarrollo, `APP_ENV` de `api/.env`, proxy solo en `127.0.0.1`. Swagger UI disponible. Pruebas, lint, análisis y `fresh` solo existen aquí.
+- `evento`: imagen inmutable (OPcache sin revalidar), `APP_ENV=production` y `APP_DEBUG=false` forzados por Compose. Swagger UI apagado (decisión; pendiente de implementar).
 
 ## 4. Objetivos de `make`
 | Objetivo | Para qué |
 |---|---|
-| `help` | Lista los objetivos |
-| `setup` | Primer arranque completo |
-| `up` / `down` / `restart` | Levantar, bajar, reiniciar servicios |
-| `build` | Construir imágenes |
-| `ps` / `logs` | Estado y registros |
-| `shell` | Terminal dentro del contenedor `app` |
-| `tinker` | Consola de Laravel |
-| `psql` | Consola de PostgreSQL |
-| `migrate` / `seed` | Migraciones y seeders |
-| `fresh` | Reiniciar la base (solo `local`): migra, siembra e imprime credenciales |
-| `test` | Pruebas |
-| `lint` / `lint-fix` | Revisar o corregir estilo (Pint) |
-| `analyse` | Análisis estático (Larastan) |
-| `docs` | Generar el JSON de Swagger |
-| `docs-check` | Falla si el JSON generado difiere del comprometido |
-| `ci` | `lint` + `analyse` + `test` + `docs-check` |
-| `backup` / `restore` | Respaldo y restauración de la base |
-| `offline-pack` | Guardar imágenes para operar sin internet |
-| `clean` | Limpiar contenedores y volúmenes (pide confirmación) |
+| `help` | Lista los objetivos y el perfil activo |
+| `setup` | Primer arranque completo (ver §2) |
+| `up` / `down` / `restart` | Levantar y esperar a que estén sanos / bajar (conserva la base) / reiniciar |
+| `build` | Construir las imágenes del perfil activo |
+| `ps` / `logs` | Estado y registros (`make logs S=<servicio> TAIL=200`) |
+| `shell` | Shell en el contenedor del API (`app` o `app-evento`, según el perfil) |
+| `tinker` | Laravel Tinker |
+| `psql` | psql en la base de la aplicación |
+| `migrate` | Ejecuta las migraciones pendientes |
+| `seed` | Ejecuta seeders (`make seed SEEDER=DevelopmentSeeder` para uno en concreto) |
+| `fresh` | Borra y recrea la base con `DatabaseSeeder` (**solo perfil `dev`**) |
+| `test` | Pest contra PostgreSQL (`make test ARGS="--filter=..."`). Solo `dev` |
+| `lint` / `lint-fix` | Revisar o corregir estilo (Pint). Solo `dev` |
+| `analyse` | Análisis estático (Larastan, nivel 8). Solo `dev` |
+| `docs` | Genera la especificación OpenAPI (Swagger UI en `/api/documentation`) |
+| `ci` | Lo mismo que CI: `composer validate` + `lint` + `analyse` + `test` + `composer audit`. Solo `dev` |
+| `backup` | Respaldo con `pg_dump` (formato custom) en `backups/huapango-<fecha UTC>.dump` |
+| `restore` | `make restore FILE=backups/<archivo>.dump` (pide confirmación, o `CONFIRM=yes`) |
+| `clean` | Elimina contenedores, red y cachés locales. `VOLUMES=1` borra también la base (pide confirmación) |
 
-## 5. Variables de entorno (`.env.example`)
-Solo valores de ejemplo; las claves reales se generan en `setup`.
+Pendientes (todavía no existen): un objetivo para empaquetar imágenes y dependencias para trabajar sin internet (§8) y otro que verifique que el OpenAPI generado está al día.
 
+### Comandos sin objetivo de `make`
+Artisan y Composer se ejecutan **siempre dentro del contenedor**, desde la raíz:
+
+```sh
+docker compose exec app php artisan route:list
+docker compose exec app php artisan about
+docker compose exec app composer show --direct
+```
+
+- **Laravel Boost**, igual: `docker compose exec app php artisan boost:update` regenera `api/CLAUDE.md` y las skills. El servidor MCP (`.mcp.json`) corre `docker compose exec -T app php artisan boost:mcp`, así que necesita el perfil `dev` levantado.
+- `app` solo existe en `dev`. En `evento` el servicio es `app-evento` (`docker compose exec app-evento php artisan ...`), sin dependencias de desarrollo.
+
+## 5. Variables de entorno
+Hay **dos** `.env.example`, cada uno con su `.env`. `make setup` crea ambos. Ninguno de los `.env` se sube al repositorio y los `.env.example` solo traen valores de ejemplo.
+
+### `.env` (raíz): Docker Compose
 | Variable | Uso |
 |---|---|
-| `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL` | General (`APP_DEBUG=false` en `evento`) |
-| `APP_KEY` | Se genera |
-| `APP_TIMEZONE=America/Mexico_City`, `APP_LOCALE=es`, `APP_FAKER_LOCALE=es_MX` | Regionalización |
-| `DB_CONNECTION=pgsql`, `DB_HOST=db`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Base de datos (`DB_PASSWORD` se genera) |
+| `COMPOSE_PROFILES` | Perfil activo: `dev` o `evento` |
+| `HTTP_BIND`, `HTTP_PORT` | Dónde escucha el proxy (`127.0.0.1:8080`; en el evento, `HTTP_BIND=0.0.0.0`) |
+| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Fuente única de la base: inicializan `db` y Compose las inyecta en `app`/`app-evento`, donde tienen prioridad sobre `api/.env`. `make setup` genera `DB_PASSWORD` |
+| `DB_TEST_DATABASE` | Base de pruebas (`huapango_test`), creada al inicializar el volumen. Vacía en el evento |
+| `APP_UID`, `APP_GID` | Usuario de la imagen `dev`. En Linux/WSL, los tuyos (`make setup` los pone); en Windows sin WSL se quedan en 1000 |
+
+Si cambias `DB_PASSWORD` después de crear el volumen, PostgreSQL conserva la anterior: bórralo con `make clean VOLUMES=1`.
+
+### `api/.env`: Laravel
+| Variable | Uso |
+|---|---|
+| `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL` | General. En `evento`, Compose fuerza `APP_ENV=production` y `APP_DEBUG=false` |
+| `APP_KEY` | La genera `make setup` |
+| `APP_TIMEZONE=UTC`, `APP_DISPLAY_TIMEZONE=America/Mexico_City` | Se guarda en UTC (no cambiar); se muestra en hora del centro de México (`config('app.display_timezone')`) |
+| `APP_LOCALE=es_MX`, `APP_FALLBACK_LOCALE=en`, `APP_FAKER_LOCALE=es_MX` | Idioma. Sin traducciones propias, los mensajes caen al respaldo `en` (pendiente: validación en `es_MX`) |
+| `DB_CONNECTION=pgsql`, `DB_HOST=db`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Solo cuentan fuera de Docker (por ejemplo, en CI); dentro, Compose las sustituye por las de la raíz |
+| `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `CACHE_STORE=database` | API sin estado: sin sesiones (autenticación solo por token) ni colas persistentes por ahora |
+| `SEED_PRINT_CREDENTIALS` | `true` solo en desarrollo; junto con `APP_ENV=local` habilita `DevelopmentSeeder` |
+| `L5_SWAGGER_GENERATE_ALWAYS` | `true` en desarrollo; Compose lo fuerza a `false` en `evento` |
+
+El resto (`LOG_*`, `BCRYPT_ROUNDS`, `MAIL_MAILER`, …) conserva los valores del ejemplo.
+
+### Previstas (aún no existen en los `.env.example`)
+| Variable o ajuste | Uso |
+|---|---|
 | `CONCURSO_CLAVE=NF27` | Concurso activo |
 | `LOGIN_MAX_INTENTOS`, `LOGIN_BLOQUEO_MINUTOS` | Protección del PIN (5 y 5 por defecto) |
-| `SANCTUM_TOKEN_EXPIRATION` | Vacío = no caduca |
-| `SEED_PRINT_CREDENTIALS` | `true` solo en desarrollo |
-| `L5_SWAGGER_GENERATE_ALWAYS` | `true` solo en desarrollo |
-
-`.env` **nunca** se sube al repositorio.
+| Caducidad de tokens de Sanctum | **12 horas** (decisión). Se fija en `expiration` de `api/config/sanctum.php` (720 minutos) al implementarlo |
 
 ## 6. Archivos del repositorio
-- `.gitattributes` y `.editorconfig`: fuerzan saltos de línea **LF**. Si no, los scripts fallan dentro de los contenedores.
-- `.dockerignore`, `Dockerfile` por etapas, `compose.yaml`, `Makefile`.
-- `.ai/guidelines/`: guías para agentes.
-- `.github/`: plantilla de PR, flujos de Actions, `CODEOWNERS`, Dependabot.
+- `.gitattributes` y `.editorconfig`: fuerzan saltos de línea **LF**, aunque Git tenga `core.autocrlf=true`. Si no, los scripts fallan dentro de los contenedores.
+- Raíz: `docker-compose.yml`, `Makefile`, `.env.example` (Compose), `.mcp.json` (MCP de Laravel Boost).
+- `api/`: `Dockerfile` por etapas (`base`, `dev`, `build`, `prod`), `.dockerignore`, `.env.example` (Laravel).
+- `docker/nginx/default.conf` (proxy) y `docker/postgres/initdb/` (crea la base de pruebas).
+- `.ai/guidelines/`: guías para agentes; el contenedor `dev` las monta donde Laravel Boost las busca.
+- `.github/`: workflow `api-ci.yml` y plantilla de PR. Pendientes: `CODEOWNERS` y Dependabot.
+- `backups/`: respaldos de `make backup` (fuera de Git).
 
 ## 7. Integración continua (GitHub Actions)
-Se ejecuta en cada PR hacia `develop` y `main`, y en cada push a esas ramas.
+Workflow `.github/workflows/api-ci.yml`. Corre en cada push a `main` y `develop`, en cada PR y a mano (`workflow_dispatch`), **solo si cambian** `api/**`, `docker-compose.yml` o el propio workflow. Un PR que solo toca documentación no lo dispara. El frontend tendrá su propio workflow (`web-ci.yml`).
 
 | Trabajo | Qué verifica |
 |---|---|
 | `lint` | Pint |
 | `analyse` | Larastan |
-| `test` | Pest con PostgreSQL como servicio; matriz PHP 8.3 y 8.4 |
-| `docs-check` | El OpenAPI generado coincide con el comprometido |
-| `security` | `composer audit` |
-| `docker-build` | Que la imagen construya |
-| `changelog` | Que el PR modifique `CHANGELOG.md` |
+| `test` | Pest con PostgreSQL 17 como servicio (base `huapango_test`) |
+| `security` | `composer validate --strict` y `composer audit` |
+| `docker-build` | Que construyan las imágenes `dev` y `prod`, que corran sin root, que PHP-FPM arranque y, en `prod`, que Laravel arranque |
 
-En CI **no se imprimen secretos ni credenciales**; las claves son efímeras. Verificaciones obligatorias en la protección de ramas.
+PHP 8.4 es la única versión soportada. Pendientes: verificar que el OpenAPI generado esté al día y que cada PR modifique `CHANGELOG.md`.
+
+En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímera. Verificaciones obligatorias en la protección de ramas.
 
 ## 8. Operación sin internet (día del evento)
-1. Construir las imágenes y ejecutar `make offline-pack` con internet.
+1. Con internet, construir las imágenes del perfil `evento` (`make build PROFILE=evento`) y empaquetarlas (pendiente: objetivo de `make` para hacerlo).
 2. Cargar las imágenes en el equipo servidor (laptop o mini PC) y verificar que arranque **sin red**.
-3. Perfil `evento`, con reinicio automático de contenedores.
+3. En `.env`: `COMPOSE_PROFILES=evento`, `HTTP_BIND=0.0.0.0` y `DB_TEST_DATABASE` vacía; después, `make setup`. Los contenedores se reinician solos (`unless-stopped`).
 4. Windows: Docker Desktop configurado para iniciar con la sesión, y la sesión con inicio automático. **Probar un corte de luz.**
-5. Respaldo de la base cada pocos minutos a un USB (`make backup` programado) y laptop de reserva con la misma instalación.
+5. Respaldo de la base cada pocos minutos a un USB (`make backup` programado) y laptop de reserva con la misma instalación. Probar `make restore` antes del evento.
 6. UPS para el servidor y el router.
 7. Reloj del servidor correcto (se usa en folios, bitácora y reportes).
 
 ## 9. Problemas comunes
 | Síntoma | Causa probable |
 |---|---|
-| Todo va muy lento | Repositorio en `C:\` en vez de WSL |
+| Todo va muy lento | Repositorio en `C:\` o `/mnt/c/...` en vez del sistema de archivos de WSL |
 | `bad interpreter` o `^M` | Saltos de línea CRLF |
-| Puerto ocupado | Otro servicio en 8080 o 5432 |
-| Docker se queda sin memoria | Limitar o aumentar memoria de WSL2 |
-| No aparece Swagger | Falta `make docs` o `L5_SWAGGER_GENERATE_ALWAYS` |
+| Puerto ocupado | Otro servicio en el `HTTP_PORT` (8080); cámbialo en `.env` |
+| Docker se queda sin memoria | Limitar o aumentar la memoria de WSL2 |
+| No aparece Swagger | Falta `make docs`, `L5_SWAGGER_GENERATE_ALWAYS`, o estás en el perfil `evento` |
+| `additional privileges requested: --allow=fs.read=...` al construir | Git Bash con la unidad en minúscula; ver §1 |
+| `ERROR: falta ... en api/vendor/bin` | Faltan las dependencias de desarrollo: `make setup` |
+| `el servicio 'app' no esta corriendo` | Los servicios están abajo: `make up` |
+| Las pruebas se niegan a correr | La salvaguarda de `api/tests/TestCase.php` exige una base que termine en `_test` |
+| Acentos corruptos en mensajes de `make` | El `make` nativo de Windows; por eso las recetas del Makefile van sin acentos |
