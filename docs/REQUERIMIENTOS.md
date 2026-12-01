@@ -126,7 +126,7 @@ Inscripciones en línea hechas por las parejas · hosting o acceso por internet 
 | **Capturador** | Teclea papel e inscripciones | Laptop | Usuario y clave |
 | **Jurado** | Cada uno de los jurados | Tableta o celular | Número de jurado + PIN |
 | **Solo lectura** | Comité o invitado que consulta | Cualquiera | Usuario y clave |
-| **Pantalla pública** | No es una persona: es una pantalla o proyector | Laptop/TV | Dirección con token, sin usuario |
+| **Pantalla pública** | No es una persona: es una pantalla o proyector | Laptop/TV | Enlace de pantalla pública, sin usuario |
 
 Actores sin acceso al sistema: **edecán** (solo respaldo con tarjetas de papel) y **pareja** (centro de los datos).
 
@@ -462,7 +462,7 @@ El administrador puede reabrir un bloque `Cerrado` (vuelve a `En curso`, con mot
 - **RF-PAN-06** Visible para organizador, administrador, verificador y solo lectura (este último, solo bloques cerrados).
 
 ### 7.10 Pantalla pública (RF-PUB)
-- **RF-PUB-01** Dirección `/publico` sin usuario, protegida por un token de pantalla generado por el administrador.
+- **RF-PUB-01** Dirección `/publico` sin usuario; se entra con el enlace de pantalla pública que genera el administrador.
 - **RF-PUB-02** Mostrar bloque en curso, pareja en pista y siguiente pareja.
 - **RF-PUB-03** Mostrar las **parejas que siguen** solo después de que el organizador confirme.
 - **RF-PUB-04** No mostrar puntajes salvo que el organizador lo active.
@@ -548,7 +548,7 @@ Todas las tablas llevan `concurso_id`, `creado_en` y `modificado_en`.
 | Visto bueno | bloque, propuesta, verificador, decisión (aprobada, devuelta), motivo, fecha | Previo a la confirmación |
 | Resultado de bloque | bloque, pareja, total, posición, detalle de desempate, confirmado por, fecha | Se genera al confirmar |
 | Historial | entidad, id del registro, usuario, valor anterior, valor nuevo, motivo, firma encadenada, fecha | Solo se agrega |
-| Pantalla | token, estado (activa, pausa, bienvenida), modo | Para `/publico` |
+| Pantalla | enlace, estado (activa, pausa, bienvenida), modo | Para `/publico` |
 
 ### 10.1 Formato de importación CSV de parejas
 Columnas en este orden, con encabezado: `integrante1_nombre, integrante1_edad, integrante2_nombre, integrante2_edad, municipio_o_grupo, telefono, categoria, estilo, observaciones`. Se rechazan filas con categoría o estilo inexistente y se muestra un reporte por fila antes de importar.
@@ -608,7 +608,7 @@ Formato Dado / Cuando / Entonces. Todos se prueban en el simulacro.
 - **CA-34** Dada una propuesta sin confirmar, el panel interno la muestra como *Propuesta* o *Con visto bueno*, y la pantalla pública **no** la muestra.
 - **CA-35** Dada una confirmación, el panel interno muestra a las parejas con su destino y la pantalla pública las muestra en menos de 2 s.
 - **CA-36** Con "mostrar puntajes" apagado, la pantalla pública no muestra ningún puntaje.
-- **CA-37** Dada una dirección `/publico` sin token válido, no se muestra contenido.
+- **CA-37** Dada una dirección `/publico` sin un enlace de pantalla pública válido, no se muestra contenido.
 - **CA-38** Dada la pantalla pública sin conexión, muestra el último estado con un indicador visible.
 - **CA-39** Dado el rol solo lectura, el panel muestra únicamente bloques cerrados.
 
