@@ -61,28 +61,30 @@ Login, logout y me **no exigen ningún permiso** de la tabla central: login es p
 **Bitácora:** `acceso.login_exitoso`, `acceso.login_fallido` (en `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`), `acceso.bloqueo`, `acceso.desbloqueo` y `acceso.logout`, con IP y dispositivo. Nunca el PIN ni el token, ni el usuario intentado cuando no existe ([`DATABASE.md`](DATABASE.md) §4, `bitacora`).
 
 ### Catálogos y apoyo
-| Método | Ruta | Rol | Descripción |
-|---|---|---|---|
-| GET | `/configuracion` | Capturador | Valores públicos: fecha de corte de edad, cuota, diferencia máxima de edad, edad mínima. |
-| GET | `/catalogos/estilos` | Capturador | Estilos activos. |
-| GET | `/catalogos/categorias` | Capturador | Categorías con rangos de edad. |
-| GET | `/mesa` | Capturador | Mesa propia: categoría, rango de tarjetas, disponibles. |
-| GET | `/tarjetas/{numero}` | Capturador | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
-| GET | `/sugerencias/municipios?q=` | Capturador | Valores ya capturados (autocompletar). |
-| GET | `/sugerencias/grupos?q=` | Capturador | Ídem para grupos. |
+Todas son lecturas del capturador con la habilidad `registro:leer`. La columna **Permiso** es el que declara la ruta (§6).
+
+| Método | Ruta | Rol | Permiso | Descripción |
+|---|---|---|---|---|
+| GET | `/configuracion` | Capturador | `configuracion.ver` | Valores públicos: fecha de corte de edad, cuota, diferencia máxima de edad, edad mínima. |
+| GET | `/catalogos/estilos` | Capturador | `configuracion.ver` | Estilos activos. |
+| GET | `/catalogos/categorias` | Capturador | `configuracion.ver` | Categorías con rangos de edad. |
+| GET | `/mesa` | Capturador | `configuracion.ver` | Mesa propia: categoría, rango de tarjetas, disponibles. |
+| GET | `/tarjetas/{numero}` | Capturador | `inscripciones.ver` | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
+| GET | `/sugerencias/municipios?q=` | Capturador | `inscripciones.ver` | Valores ya capturados (autocompletar). |
+| GET | `/sugerencias/grupos?q=` | Capturador | `inscripciones.ver` | Ídem para grupos. |
 
 ### Parejas
-| Método | Ruta | Rol | Descripción |
-|---|---|---|---|
-| POST | `/parejas/previsualizacion` | Capturador | **No guarda.** Calcula categoría, avisos y valida la tarjeta con los mismos datos del alta. |
-| POST | `/parejas` | Capturador | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
-| GET | `/parejas` | Capturador | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
-| GET | `/parejas/{folio}` | Capturador | Detalle. |
-| PATCH | `/parejas/{folio}` | Capturador | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
-| POST | `/parejas/{folio}/verificar-documentos` | Capturador | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
-| POST | `/parejas/{folio}/marcar-hoja-impresa` | Capturador | Pasa a `hoja_impresa`. |
-| POST | `/parejas/{folio}/confirmar` | Capturador | Pasa a `confirmada` (hoja firmada). |
-| GET | `/parejas/{folio}/hoja` | Capturador | **PDF** de la hoja de confirmación y pago. No cambia el estado; sí deja bitácora. |
+| Método | Ruta | Rol | Permiso | Descripción |
+|---|---|---|---|---|
+| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | **No guarda.** Calcula categoría, avisos y valida la tarjeta con los mismos datos del alta. |
+| POST | `/parejas` | Capturador | `inscripciones.crear` | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
+| GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
+| GET | `/parejas/{folio}` | Capturador | `inscripciones.ver` | Detalle. |
+| PATCH | `/parejas/{folio}` | Capturador | `inscripciones.editar` | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
+| POST | `/parejas/{folio}/verificar-documentos` | Capturador | `inscripciones.editar` | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
+| POST | `/parejas/{folio}/marcar-hoja-impresa` | Capturador | `inscripciones.editar` | Pasa a `hoja_impresa`. |
+| POST | `/parejas/{folio}/confirmar` | Capturador | `inscripciones.editar` | Pasa a `confirmada` (hoja firmada). |
+| GET | `/parejas/{folio}/hoja` | Capturador | `inscripciones.ver` | **PDF** de la hoja de confirmación y pago. No cambia el estado; sí deja bitácora. |
 
 Fuera del ciclo: inactivar o reactivar parejas, importar el pre-registro, caja, bloques, calificaciones.
 
@@ -114,14 +116,16 @@ Reglas:
 Cada endpoint protegido exige **dos capas**, y las dos tienen que dejar pasar:
 
 1. **El permiso del rol** en la tabla central, `App\Domain\Acceso\MatrizPermisos`: la matriz de [`SRS.md`](SRS.md) §7 celda por celda (módulo × acción V, C, E, A, S). Cada permiso es un Gate (`inscripciones.crear`, `configuracion.ver`…). Sin superusuario: el administrador técnico no tiene permisos fuera de la tabla.
-2. **La habilidad del token** que ese permiso exige en el ciclo actual. Hoy: `inscripciones.ver` → `registro:leer`; `inscripciones.crear` e `inscripciones.editar` → `registro:escribir`. Un permiso sin habilidad asignada todavía no tiene endpoints y se niega a todos. La habilidad se compara de forma literal: un token con el comodín `*` no recibe nada.
+2. **La habilidad del token** que ese permiso exige en el ciclo actual. Hoy: `configuracion.ver` e `inscripciones.ver` → `registro:leer`; `inscripciones.crear` e `inscripciones.editar` → `registro:escribir`. Un permiso sin habilidad asignada todavía no tiene endpoints y se niega a todos. La habilidad se compara de forma literal: un token con el comodín `*` no recibe nada.
 
 | Rol | Habilidades del token en el ciclo 1 |
 |---|---|
 | capturador | `registro:leer`, `registro:escribir` |
 | todos los demás | ninguna |
 
-**ENC, AUD y COB reciben 403 en este ciclo** en los endpoints de registro, aunque la matriz del SRS les da V (y a ENC también E y A) en M03: su token **no trae habilidades**. Lo mismo ORG. Darles acceso será decisión de un ciclo posterior: se agregan las habilidades a su rol en `Rol::habilidades()`, sin tocar la tabla.
+**ENC, ORG, AUD y COB reciben 403 en este ciclo** en todos los endpoints de §3 (catálogos y apoyo, y parejas). En M03, la matriz del SRS les da V (y a ENC también E y A), pero su token **no trae habilidades**. En M01, ENC y ORG tienen V, con el mismo resultado, y AUD y COB ni siquiera tienen el permiso. Darles acceso será decisión de un ciclo posterior: se agregan las habilidades a su rol en `Rol::habilidades()`, sin tocar la tabla.
+
+**El capturador** tiene en la matriz `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de edad, cuota y su mesa) y `V,C,E` en M03 (su mesa). Con `registro:leer` lee catálogos, su mesa, tarjetas y las parejas de su mesa. Con `registro:escribir` las registra y corrige.
 
 Las habilidades salen de `App\Enums\Rol::habilidades()`. `/auth/login` es público, y `/auth/logout` y `/auth/me` solo exigen un token válido: no piden ninguna habilidad, así que funcionan para cualquier rol.
 
@@ -132,9 +136,7 @@ Route::post('parejas', [ParejaController::class, 'store'])
     ->middleware(['auth:sanctum', ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear)]);
 ```
 
-**Por decidir antes de los endpoints de lectura de parejas:** la §7 del SRS da al capturador `C,E` en M03, pero **no `V`**, y nada en M01. Sin embargo, esta especificación le asigna lecturas (`GET /parejas`, `/parejas/{folio}`, `/catalogos/*`, `/configuracion`, `/mesa`…). Con la tabla tal cual, esas lecturas declaradas como `inscripciones.ver` le darían 403. Hay que corregir la matriz del SRS (por ejemplo, `V,C,E (su mesa)` en M03) o decidir de qué permiso cuelgan esas lecturas.
-
-El middleware responde `401` sin token y `403` si falla cualquiera de las dos capas. Las reglas finas del SRS (por ejemplo, el capturador "solo su mesa") van en la Policy del endpoint. Una prueba recorre todas las rutas de `/api/v1` y falla si alguna no lleva `auth:sanctum` y su permiso (salvo las de acceso).
+El middleware responde `401` sin token y `403` si falla cualquiera de las dos capas. Las reglas finas del SRS van en la Policy del endpoint. Por ejemplo, el capturador "solo su mesa" en M03, y "solo lo que necesita la captura" en M01: un endpoint futuro que exponga más configuración (rubros, pesos, premios) y declare `configuracion.ver` **debe** negar al capturador en su Policy, porque el permiso y la habilidad por sí solos lo dejarían pasar. Una prueba recorre todas las rutas de `/api/v1` y falla si alguna no lleva `auth:sanctum` y su permiso (salvo las de acceso).
 
 **Pruebas de la matriz:** `tests/Unit/Domain/Acceso/MatrizPermisosTest.php` compara la tabla con la §7 del SRS (lee el markdown y falla con un mensaje claro si cambia el formato de la tabla); `tests/Feature/Acceso/MatrizDePermisosTest.php` recorre rol × permiso contra los Gates; `tests/Feature/Http/Middleware/ExigirPermisoTest.php`, las dos capas del middleware.
 

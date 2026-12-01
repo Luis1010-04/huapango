@@ -84,7 +84,7 @@ Principio: **todo está prohibido por defecto**. Cada rol solo ve y hace lo que 
 | 6 | **Maestro de ceremonia (MC)** | Conductores | Pantalla de solo lectura: estilo, categoría, número de bloque y municipio o grupo de cada pareja. **Sin nombres.** |
 | 7 | **Capturador de mesa (CAP)** | Inscripción | Inscribe parejas en **su mesa (una categoría)**, eligiendo el estilo en el formulario. |
 | 8 | **Cobrador / Caja (COB)** | Caja | Busca la pareja por número, verifica sus datos y registra el pago. No edita datos de la pareja. |
-| — | **Pantalla pública / invitados** | Proyector y público | Sin login, por token. Muestra las parejas en tarima y las del bloque siguiente (solo bloques autorizados). |
+| — | **Pantalla pública / invitados** | Proyector y público | Sin login, por enlace. Muestra las parejas en tarima y las del bloque siguiente (solo bloques autorizados). |
 
 Separación de funciones: quien controla la escena (ORG) no acepta resultados (AUD/ENC). Quien captura (CAP) no cobra (COB), y quien cobra no edita datos. ADT no participa en decisiones del concurso. Edecanes y parejas no son usuarios.
 
@@ -235,7 +235,7 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
 - RF-RES-02 Respaldos: disco, bitácora JSONL, copia USB cada 60 s, impresión de cada hoja, laptop de reserva, UPS.
 
 ### 5.15 Pantalla pública / invitados (M14)
-- RF-PUB-01 Sin login (token). Es la misma vista para público e invitados.
+- RF-PUB-01 Sin login (enlace). Es la misma vista para público e invitados.
 - RF-PUB-02 Muestra **las parejas que están en tarima** y las **del bloque siguiente**, solo de bloques **autorizados** por AUD y ENC. Sin nombres **[SUPUESTO]**: número de tarjeta y municipio o grupo.
 - RF-PUB-03 Muestra "Pausa" en las reuniones de evaluación. **No muestra calificaciones**; mostrar resultados decididos queda como opción **[PENDIENTE]**.
 
@@ -270,9 +270,9 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 
 | Módulo | ADT | ENC | ORG | AUD | JUR | MC | CAP | COB |
 |---|---|---|---|---|---|---|---|---|
-| M01 Configuración | V,E | V,E (con motivo) | V | — | — | — | — | — |
+| M01 Configuración | V,E | V,E (con motivo) | V | — | — | — | V (solo lo que necesita la captura: estilos, categorías, rangos de edad, cuota y su mesa) | — |
 | M02 Usuarios y accesos | C,E | V | — | — | — | — | — | — |
-| M03 Inscripciones | C (importar CSV) | V,E,A | V | V (filtros, imprime) | — | — | C,E (su mesa) | V (datos) |
+| M03 Inscripciones | C (importar CSV) | V,E,A | V | V (filtros, imprime) | — | — | V,C,E (su mesa) | V (datos) |
 | M16 Caja y pago | — | V,A (anular, excepciones) | V (solo estado de pago) | V | — | — | — | C,E (sus cobros) |
 | M04 Armado de bloques | — | V,A (autoriza, imprime) | C,E (solo pagadas) | V,A (autoriza, imprime) | — | — | — | — |
 | M05 Control de escena | — | V,A (excepciones) | C,E | V | — | — | — | — |
@@ -284,7 +284,7 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 | M11 Reunión de evaluación | — | V,A | — | V,C,A | — | — | — | — |
 | M12 Premiación | — | V,A | V | V,A | — | — | — | — |
 | M13 Respaldo y bitácora | V,E (restaurar) | V | — | V | — | — | — | — |
-| M14 Pantalla pública / invitados | E (token) | V | — | — | — | — | — | — |
+| M14 Pantalla pública / invitados | E (enlace) | V | — | — | — | — | — | — |
 | M15 Certificados (CSV) | — | V,C | — | V | — | — | — | — |
 | M17 Reportes e impresión | — | V,C | V (listado de bloques) | V,C | — | — | — | V,C (su corte de caja) |
 

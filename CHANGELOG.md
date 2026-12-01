@@ -99,7 +99,12 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `API.md`: login, logout y me no piden habilidades; los roles distintos de capturador no tienen ninguna.
   Las parejas se identifican por folio; el `uuid` es interno.
 - `API.md` v0.3: detalle del acceso, tabla de códigos de error, autorización en dos capas y explícito que
-  ENC, ORG, AUD y COB reciben 403 en registro en este ciclo porque su token no trae habilidades.
+  ENC, ORG, AUD y COB reciben 403 en registro en este ciclo porque su token no trae habilidades. Cada
+  endpoint de catálogos y parejas indica el permiso que declara.
+- SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
+  edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
+- El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7) y la
+  entrada del glosario, "Enlace de pantalla pública", para no confundirlo con el token de acceso.
 - Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
 - Recrear la red de Docker una vez por la subred fija: `make down && make up`.
 
