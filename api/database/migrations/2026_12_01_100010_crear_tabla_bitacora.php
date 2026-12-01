@@ -6,7 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Bitácora de solo inserción: un trigger rechaza UPDATE y DELETE (docs/DATABASE.md §4).
+ * Bitácora de solo inserción (docs/DATABASE.md §4): un trigger por fila rechaza UPDATE y DELETE,
+ * y otro por sentencia rechaza TRUNCATE. Los triggers por fila no se disparan con TRUNCATE, y
+ * Laravel trunca en PostgreSQL con CASCADE: sin el segundo, Concurso::truncate() o
+ * User::truncate() vaciarían también la bitácora.
+ *
+ * Esto protege de errores de la aplicación, no de un superusuario (puede desactivar triggers);
+ * el rol de base de datos sin privilegios está pendiente (docs/DATABASE.md §10).
  *
  * hash_anterior y hash (cadena de integridad) quedan nulables y SIN calcular: la cadena debe
  * resistir inserciones concurrentes (pg_advisory_xact_lock por concurso) y se implementará en un
@@ -52,6 +58,12 @@ return new class extends Migration
             CREATE TRIGGER bitacora_solo_insercion
             BEFORE UPDATE OR DELETE ON bitacora
             FOR EACH ROW EXECUTE FUNCTION public.bitacora_solo_insercion()
+            SQL);
+
+        DB::statement(<<<'SQL'
+            CREATE TRIGGER bitacora_sin_truncate
+            BEFORE TRUNCATE ON bitacora
+            FOR EACH STATEMENT EXECUTE FUNCTION public.bitacora_solo_insercion()
             SQL);
     }
 

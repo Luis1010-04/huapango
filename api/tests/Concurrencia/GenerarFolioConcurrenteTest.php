@@ -15,19 +15,22 @@ use Illuminate\Support\Facades\Process;
  * <barrera>/go. La prueba da la señal cuando todos están listos, así piden a la vez sin importar
  * cuánto tarde cada uno en arrancar (en Docker sobre C:\ puede tardar varios segundos).
  *
- * Usa DatabaseTruncation (ver tests/Pest.php): los procesos hijos solo ven datos confirmados.
- * DatabaseTruncation limpia ANTES de cada prueba; aquí además se limpia DESPUÉS, para no dejar
- * datos confirmados a otras suites que corran en el mismo proceso.
+ * Los procesos hijos solo ven datos confirmados, así que la prueba confirma el concurso y al
+ * terminar borra lo que creó: su contador y el concurso (ver tests/Pest.php). Así no deja datos a
+ * otras suites que corran en el mismo proceso.
  */
 
 afterEach(function () {
-    $this->truncateTablesForAllConnections();
+    if (isset($this->concurso)) {
+        DB::table('contadores')->where('concurso_id', $this->concurso->id)->delete();
+        DB::table('concursos')->where('id', $this->concurso->id)->delete();
+    }
 });
 
 it('no repite folios cuando 10 procesos piden 100 a la vez', function () {
     $procesos = 10;
     $foliosPorProceso = 10;
-    $concurso = Concurso::factory()->create(['clave' => 'NF27']);
+    $concurso = $this->concurso = Concurso::factory()->create(['clave' => 'NF27']);
     $barrera = sys_get_temp_dir().'/folios-'.bin2hex(random_bytes(6));
     File::ensureDirectoryExists($barrera);
 

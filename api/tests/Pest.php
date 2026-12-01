@@ -1,8 +1,8 @@
 <?php
 
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -15,8 +15,11 @@ use Tests\TestCase;
 | (base huapango_test, ver phpunit.xml).
 |
 | Las de Concurrencia lanzan procesos PHP aparte, cada uno con su conexión: no verían datos dentro
-| de la transacción sin confirmar de RefreshDatabase, así que usan DatabaseTruncation (los datos se
-| confirman y se truncan las tablas).
+| de la transacción sin confirmar de RefreshDatabase, así que confirman sus datos y cada prueba
+| borra al terminar exactamente las filas que creó. No se usa DatabaseTruncation: la bitácora
+| rechaza TRUNCATE (también en cascada desde concursos o users).
+|
+| Las migraciones corren una sola vez por proceso, con la misma marca que usa RefreshDatabase.
 |
 */
 
@@ -25,7 +28,12 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 
 pest()->extend(TestCase::class)
-    ->use(DatabaseTruncation::class)
+    ->beforeEach(function () {
+        if (! RefreshDatabaseState::$migrated) {
+            $this->artisan('migrate:fresh');
+            RefreshDatabaseState::$migrated = true;
+        }
+    })
     ->in('Concurrencia');
 
 /*
