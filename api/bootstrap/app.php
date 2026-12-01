@@ -20,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // redirección (por defecto Laravel iría a route('login'), que no existe, y daría 500).
         $middleware->redirectGuestsTo(null);
 
+        // Proxies de confianza: solo la red de Docker (config/trustedproxy.php) y solo estos dos
+        // encabezados. Así request()->ip() es la IP del dispositivo, nunca la de un contenedor.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
         // Cada endpoint declara su permiso de la tabla central: ExigirPermiso::para(Modulo, Accion).
         $middleware->alias([ExigirPermiso::ALIAS => ExigirPermiso::class]);
     })
