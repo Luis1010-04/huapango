@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Table('concursos')]
 #[Fillable([
     'clave', 'nombre', 'edicion', 'fecha_inicio', 'fecha_fin', 'fecha_corte_edad',
-    'cuota_inscripcion', 'diferencia_edad_maxima', 'total_tarjetas', 'activo',
+    'cuota_inscripcion', 'diferencia_edad_maxima', 'total_tarjetas', 'reserva_desde', 'reserva_hasta', 'activo',
 ])]
 class Concurso extends Model
 {
@@ -33,6 +33,8 @@ class Concurso extends Model
             'cuota_inscripcion' => 'decimal:2',
             'diferencia_edad_maxima' => 'integer',
             'total_tarjetas' => 'integer',
+            'reserva_desde' => 'integer',
+            'reserva_hasta' => 'integer',
             'activo' => 'boolean',
         ];
     }

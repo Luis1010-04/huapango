@@ -31,7 +31,18 @@ class ConcursoFactory extends Factory
             'cuota_inscripcion' => '300.00',
             'diferencia_edad_maxima' => 4,
             'total_tarjetas' => 800,
-            'activo' => true,
+            'reserva_desde' => null,
+            'reserva_hasta' => null,
+            // Solo puede haber un concurso activo (concursos_un_solo_activo): el de CatalogoSeeder.
+            'activo' => false,
         ];
+    }
+
+    /**
+     * Concurso con reserva central de tarjetas.
+     */
+    public function conReserva(int $desde, int $hasta): static
+    {
+        return $this->state(fn () => ['reserva_desde' => $desde, 'reserva_hasta' => $hasta]);
     }
 }

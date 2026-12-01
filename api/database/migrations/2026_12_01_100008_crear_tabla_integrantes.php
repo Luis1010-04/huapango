@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Schema;
  * Integrantes de cada pareja (posiciones 1 y 2). Nombre en tres campos: nombres, apellido paterno
  * y apellido materno (opcional). nombre_norm la calcula la base para duplicados y búsquedas.
  * Que toda pareja tenga exactamente dos integrantes se valida en la acción de alta.
+ *
+ * Como el resto de las tablas de negocio, lleva concurso_id y sus referencias son llaves
+ * compuestas: la pareja y la categoría por edad son del mismo concurso que el integrante.
  */
 return new class extends Migration
 {
@@ -16,7 +19,8 @@ return new class extends Migration
     {
         Schema::create('integrantes', function (Blueprint $table) {
             $table->id()->generatedAs();
-            $table->foreignId('pareja_id')->constrained('parejas');
+            $table->foreignId('concurso_id')->constrained('concursos');
+            $table->bigInteger('pareja_id');
             $table->smallInteger('posicion');
             $table->string('nombres', 100);
             $table->string('apellido_paterno', 100);
@@ -25,7 +29,7 @@ return new class extends Migration
                 "public.normalizar_texto(nombres::text || ' ' || apellido_paterno::text || ' ' || coalesce(apellido_materno::text, ''))"
             );
             $table->smallInteger('edad');
-            $table->foreignId('categoria_edad_id')->nullable()->constrained('categorias');
+            $table->bigInteger('categoria_edad_id')->nullable();
             $table->boolean('doc_acta')->default(false);
             $table->boolean('doc_curp')->default(false);
             $table->boolean('doc_ine')->default(false);
@@ -35,6 +39,8 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->unique(['pareja_id', 'posicion']);
+            $table->foreign(['concurso_id', 'pareja_id'])->references(['concurso_id', 'id'])->on('parejas');
+            $table->foreign(['concurso_id', 'categoria_edad_id'])->references(['concurso_id', 'id'])->on('categorias');
         });
 
         DB::statement('ALTER TABLE integrantes ADD CONSTRAINT integrantes_posicion_check CHECK (posicion IN (1, 2))');

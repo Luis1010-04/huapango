@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Table('integrantes')]
 #[Fillable([
-    'pareja_id', 'posicion', 'nombres', 'apellido_paterno', 'apellido_materno', 'edad', 'categoria_edad_id',
+    'concurso_id', 'pareja_id', 'posicion', 'nombres', 'apellido_paterno', 'apellido_materno', 'edad', 'categoria_edad_id',
     'doc_acta', 'doc_curp', 'doc_ine', 'doc_foto', 'doc_hoja_preregistro', 'firma_tutor',
 ])]
 class Integrante extends Model
@@ -39,6 +39,14 @@ class Integrante extends Model
             'doc_hoja_preregistro' => 'boolean',
             'firma_tutor' => 'boolean',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Concurso, $this>
+     */
+    public function concurso(): BelongsTo
+    {
+        return $this->belongsTo(Concurso::class);
     }
 
     /**

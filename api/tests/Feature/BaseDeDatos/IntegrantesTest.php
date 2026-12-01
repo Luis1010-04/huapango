@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Categoria;
+use App\Models\Concurso;
 use App\Models\Integrante;
 use App\Models\Pareja;
 
@@ -35,6 +37,33 @@ it('rechaza dos integrantes en la misma posición de una pareja', function () {
         'pareja_id' => $pareja->id,
         'posicion' => 1,
     ]));
+});
+
+it('rechaza un integrante de una pareja de otro concurso', function () {
+    $pareja = Pareja::factory()->create();
+    $otroConcurso = Concurso::factory()->create();
+
+    esperarRechazo('integrantes_concurso_id_pareja_id_foreign', fn () => Integrante::factory()->create([
+        'pareja_id' => $pareja->id,
+        'concurso_id' => $otroConcurso->id,
+    ]));
+});
+
+it('rechaza una categoría por edad de otro concurso', function () {
+    $categoriaAjena = Categoria::factory()->create();
+
+    esperarRechazo('integrantes_concurso_id_categoria_edad_id_foreign', fn () => Integrante::factory()->create([
+        'categoria_edad_id' => $categoriaAjena->id,
+    ]));
+});
+
+it('acepta una categoría por edad del concurso de la pareja', function () {
+    $pareja = Pareja::factory()->create();
+    $categoria = Categoria::factory()->create(['concurso_id' => $pareja->concurso_id]);
+
+    $integrante = Integrante::factory()->create(['pareja_id' => $pareja->id, 'categoria_edad_id' => $categoria->id]);
+
+    expect($integrante->fresh()?->concurso_id)->toBe($pareja->concurso_id);
 });
 
 it('rechaza nombres o apellido paterno vacíos', function () {

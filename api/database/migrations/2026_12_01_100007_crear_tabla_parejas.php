@@ -42,10 +42,14 @@ return new class extends Migration
             $table->foreignId('inactivada_por')->nullable()->constrained('users');
             $table->text('motivo_inactivacion')->nullable();
             $table->foreignId('registrada_por')->nullable()->constrained('users');
-            $table->uuid('idempotency_key')->nullable()->unique();
+            $table->uuid('idempotency_key')->nullable();
             $table->timestampsTz();
 
             $table->unique(['concurso_id', 'folio']);
+            $table->unique(['concurso_id', 'id']);
+            // La clave de idempotencia es única por capturador, no global: la misma clave de otro
+            // capturador nunca devuelve una pareja ajena.
+            $table->unique(['registrada_por', 'idempotency_key']);
             $table->foreign(['concurso_id', 'estilo_id'])->references(['concurso_id', 'id'])->on('estilos');
             $table->foreign(['concurso_id', 'categoria_id'])->references(['concurso_id', 'id'])->on('categorias');
             $table->foreign(['concurso_id', 'categoria_calculada_id'])->references(['concurso_id', 'id'])->on('categorias');
@@ -63,6 +67,9 @@ return new class extends Migration
             'parejas_categoria_origen_check' => "categoria_origen IN ('sistema', 'capturador')",
             // Un cambio manual de categoría siempre trae observación.
             'parejas_observacion_capturador_check' => "categoria_origen <> 'capturador' OR (categoria_observacion IS NOT NULL AND categoria_observacion ~ '\\S')",
+            // Si la categoría la puso el sistema, la vigente es la calculada (el filtro de cambios a
+            // mano de RF-INS-16 depende de categoria_origen).
+            'parejas_categoria_sistema_check' => "categoria_origen <> 'sistema' OR categoria_id IS NOT DISTINCT FROM categoria_calculada_id",
             'parejas_origen_registro_check' => "origen_registro IN ('mesa', 'preregistro')",
             'parejas_estado_inscripcion_check' => "estado_inscripcion IN ('preregistrada', 'registrada', 'documentos_verificados', 'hoja_impresa', 'confirmada', 'pagada')",
             'parejas_estado_check' => "estado IN ('activa', 'inactiva')",

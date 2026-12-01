@@ -9,6 +9,8 @@ use App\Models\Pareja;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
+ * Integrante en el concurso de su pareja.
+ *
  * @extends Factory<Integrante>
  */
 class IntegranteFactory extends Factory
@@ -20,6 +22,7 @@ class IntegranteFactory extends Factory
     {
         return [
             'pareja_id' => Pareja::factory(),
+            'concurso_id' => fn (array $atributos) => Pareja::query()->whereKey($atributos['pareja_id'])->value('concurso_id'),
             'posicion' => 1,
             'nombres' => fake()->firstName(),
             'apellido_paterno' => fake()->lastName(),

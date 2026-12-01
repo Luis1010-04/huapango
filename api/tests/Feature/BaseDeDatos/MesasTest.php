@@ -23,6 +23,56 @@ it('rechaza un rango de tarjetas invertido', function () {
     esperarRechazo('mesas_rango_check', fn () => Mesa::factory()->create(['tarjeta_desde' => 500, 'tarjeta_hasta' => 251]));
 });
 
+it('rechaza una mesa cuyo rango invade la reserva central', function (int $desde, int $hasta) {
+    $concurso = Concurso::factory()->conReserva(751, 800)->create();
+
+    esperarRechazo('mesas_fuera_de_reserva', fn () => Mesa::factory()->create([
+        'concurso_id' => $concurso->id,
+        'tarjeta_desde' => $desde,
+        'tarjeta_hasta' => $hasta,
+    ]));
+})->with([
+    'toca el inicio' => [501, 751],
+    'toca el final' => [800, 900],
+    'dentro' => [760, 770],
+    'la cubre' => [700, 900],
+]);
+
+it('rechaza ampliar el rango de una mesa hasta la reserva central', function () {
+    $concurso = Concurso::factory()->conReserva(751, 800)->create();
+    $mesa = Mesa::factory()->create(['concurso_id' => $concurso->id, 'tarjeta_desde' => 501, 'tarjeta_hasta' => 750]);
+
+    esperarRechazo('mesas_fuera_de_reserva', fn () => $mesa->update(['tarjeta_hasta' => 760]));
+
+    expect($mesa->fresh()?->tarjeta_hasta)->toBe(750);
+});
+
+it('acepta mesas contiguas a la reserva central', function () {
+    $concurso = Concurso::factory()->conReserva(751, 800)->create();
+
+    Mesa::factory()->create(['concurso_id' => $concurso->id, 'tarjeta_desde' => 501, 'tarjeta_hasta' => 750]);
+    Mesa::factory()->create(['concurso_id' => $concurso->id, 'tarjeta_desde' => 801, 'tarjeta_hasta' => 900]);
+
+    expect($concurso->mesas()->count())->toBe(2);
+});
+
+it('no limita los rangos de las mesas si el concurso no tiene reserva', function () {
+    $concurso = Concurso::factory()->create();
+
+    Mesa::factory()->create(['concurso_id' => $concurso->id, 'tarjeta_desde' => 1, 'tarjeta_hasta' => 800]);
+
+    expect($concurso->mesas()->count())->toBe(1);
+});
+
+it('rechaza mover la reserva central sobre el rango de una mesa', function () {
+    $concurso = Concurso::factory()->conReserva(751, 800)->create();
+    Mesa::factory()->create(['concurso_id' => $concurso->id, 'tarjeta_desde' => 501, 'tarjeta_hasta' => 750]);
+
+    esperarRechazo('concursos_reserva_sin_mesas', fn () => $concurso->update(['reserva_desde' => 700]));
+
+    expect($concurso->fresh()?->reserva_desde)->toBe(751);
+});
+
 it('rechaza una mesa con una categoría de otro concurso', function () {
     $concurso = Concurso::factory()->create();
     $categoriaAjena = Categoria::factory()->create();
