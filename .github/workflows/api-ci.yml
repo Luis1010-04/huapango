@@ -1,8 +1,9 @@
 # CI del monorepo (hoy, el API Laravel en api/).
 #
 # Corre en todo PR hacia main y develop, en cada push a esas ramas y a mano.
-# El job "changes" decide si hay cambios relevantes para el API (api/**, docker-compose.yml,
-# docker/** o este workflow); si no los hay, lint, analyse, test, security y docker-build se omiten.
+# El job "changes" decide si hay cambios relevantes para el API (api/**, docs/SRS.md,
+# docker-compose.yml, docker/** o este workflow); si no los hay, lint, analyse, test, security y
+# docker-build se omiten.
 #
 # "gate" es el ÚNICO check obligatorio en la protección de ramas: siempre corre y falla si
 # "changes" no terminó bien o si algún job falló, se canceló o se omitió habiendo cambios.
@@ -61,6 +62,8 @@ jobs:
           filters: |
             api:
               - "api/**"
+              # Las pruebas comparan la tabla central de permisos con la matriz del SRS (§7).
+              - "docs/SRS.md"
               - "docker-compose.yml"
               - "docker/**"
               - ".github/workflows/api-ci.yml"

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Rol;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -51,6 +53,39 @@ pest()->extend(TestCase::class)
 function esperarRechazo(string $restriccion, Closure $accion): void
 {
     expect(fn () => DB::transaction($accion))->toThrow(QueryException::class, $restriccion);
+}
+
+/**
+ * Usuario activo con el rol dado; si es capturador, con una mesa nueva.
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function usuarioConRol(Rol $rol, array $atributos = []): User
+{
+    $factory = $rol === Rol::Capturador ? User::factory()->capturador() : User::factory()->conRol($rol);
+
+    return $factory->create($atributos);
+}
+
+/**
+ * Token de Sanctum del usuario, con las habilidades de su rol (como lo emite el login) o las dadas.
+ *
+ * @param  list<string>|null  $habilidades
+ */
+function tokenDe(User $usuario, ?array $habilidades = null, string $dispositivo = 'tableta-prueba'): string
+{
+    return $usuario->createToken($dispositivo, $habilidades ?? $usuario->role->habilidades())->plainTextToken;
+}
+
+/**
+ * Roles como dataset de Pest, con el valor del rol como nombre del caso.
+ *
+ * @param  list<Rol>|null  $roles
+ * @return array<string, array{0: Rol}>
+ */
+function rolesComoDataset(?array $roles = null): array
+{
+    return collect($roles ?? Rol::cases())->mapWithKeys(fn (Rol $rol) => [$rol->value => [$rol]])->all();
 }
 
 /**

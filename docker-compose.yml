@@ -92,6 +92,9 @@ services:
       - composer-cache:/home/app/.composer
       # Guías propias para Laravel Boost: fuente única en la raíz del monorepo.
       - ./.ai/guidelines:/var/www/html/.ai/guidelines:ro
+      # Documentos de la raíz, solo lectura: las pruebas comparan la tabla central de permisos
+      # con la matriz de docs/SRS.md §7 (base_path('../docs') = /var/www/docs, como en CI).
+      - ./docs:/var/www/docs:ro
 
   # API para el evento: imagen inmutable; la configuración llega por variables de entorno.
   app-evento:

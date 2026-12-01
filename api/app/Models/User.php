@@ -10,11 +10,22 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
  * Usuario del sistema: usuario + PIN de 6 dígitos (password guarda el hash del PIN) y un rol.
  * Un capturador siempre tiene mesa y ningún otro rol la tiene (users_capturador_mesa_check).
+ *
+ * @property int $id
+ * @property string $username
+ * @property string $nombre
+ * @property Rol $role
+ * @property int|null $mesa_id
+ * @property EstadoUsuario $estado
+ * @property int $intentos_fallidos
+ * @property Carbon|null $bloqueado_hasta
+ * @property Carbon|null $ultimo_acceso_at
  */
 #[Fillable(['username', 'nombre', 'password', 'role', 'mesa_id', 'estado', 'created_by'])]
 #[Hidden(['password'])]

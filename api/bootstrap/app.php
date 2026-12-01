@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\RenderizadorDeProblemas;
+use App\Http\Middleware\ExigirPermiso;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // No hay pantalla de inicio de sesión: quien llega sin token recibe 401, nunca una
         // redirección (por defecto Laravel iría a route('login'), que no existe, y daría 500).
         $middleware->redirectGuestsTo(null);
+
+        // Cada endpoint declara su permiso de la tabla central: ExigirPermiso::para(Modulo, Accion).
+        $middleware->alias([ExigirPermiso::ALIAS => ExigirPermiso::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
