@@ -57,20 +57,22 @@ return new class extends Migration
             $table->index('grupo_norm');
         });
 
+        // "No vacío" es ~ '\S' (al menos un carácter que no sea blanco): btrim() solo quita el
+        // espacio y dejaría pasar un tabulador o un NBSP.
         $checks = [
             'parejas_categoria_origen_check' => "categoria_origen IN ('sistema', 'capturador')",
             // Un cambio manual de categoría siempre trae observación.
-            'parejas_observacion_capturador_check' => "categoria_origen <> 'capturador' OR (categoria_observacion IS NOT NULL AND btrim(categoria_observacion) <> '')",
+            'parejas_observacion_capturador_check' => "categoria_origen <> 'capturador' OR (categoria_observacion IS NOT NULL AND categoria_observacion ~ '\\S')",
             'parejas_origen_registro_check' => "origen_registro IN ('mesa', 'preregistro')",
             'parejas_estado_inscripcion_check' => "estado_inscripcion IN ('preregistrada', 'registrada', 'documentos_verificados', 'hoja_impresa', 'confirmada', 'pagada')",
             'parejas_estado_check' => "estado IN ('activa', 'inactiva')",
             // Una pareja inactiva siempre trae fecha, usuario y motivo.
-            'parejas_inactiva_con_motivo_check' => "estado <> 'inactiva' OR (inactivada_at IS NOT NULL AND inactivada_por IS NOT NULL AND motivo_inactivacion IS NOT NULL AND btrim(motivo_inactivacion) <> '')",
+            'parejas_inactiva_con_motivo_check' => "estado <> 'inactiva' OR (inactivada_at IS NOT NULL AND inactivada_por IS NOT NULL AND motivo_inactivacion IS NOT NULL AND motivo_inactivacion ~ '\\S')",
             // Las pre-registradas no consumen número; desde "registrada" hay tarjeta, folio, mesa, categoría y capturador.
             'parejas_preregistrada_sin_tarjeta_check' => "estado_inscripcion <> 'preregistrada' OR tarjeta_id IS NULL",
             'parejas_registro_completo_check' => "estado_inscripcion = 'preregistrada' OR (tarjeta_id IS NOT NULL AND folio IS NOT NULL AND mesa_id IS NOT NULL AND categoria_id IS NOT NULL AND categoria_calculada_id IS NOT NULL AND registrada_por IS NOT NULL)",
             'parejas_edades_check' => '(promedio_edad IS NULL OR promedio_edad >= 0) AND (diferencia_edad IS NULL OR diferencia_edad >= 0)',
-            'parejas_municipio_check' => "btrim(municipio) <> ''",
+            'parejas_municipio_check' => "municipio ~ '\\S'",
         ];
 
         foreach ($checks as $nombre => $condicion) {

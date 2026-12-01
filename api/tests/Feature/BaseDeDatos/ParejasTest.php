@@ -19,6 +19,7 @@ it('rechaza una categoría puesta por el capturador sin observación', function 
 })->with([
     'nula' => [null],
     'en blanco' => ['   '],
+    'solo tabulador y salto de línea' => ["\t\n"],
 ]);
 
 it('acepta una categoría puesta por el capturador con observación', function () {
@@ -60,6 +61,16 @@ it('rechaza una pareja pre-registrada con tarjeta (no consume número)', functio
         'estado_inscripcion' => EstadoInscripcion::Preregistrada,
     ]));
 });
+
+it('rechaza un municipio en blanco', function (string $municipio) {
+    esperarRechazo('parejas_municipio_check', fn () => Pareja::factory()->create(['municipio' => $municipio]));
+})->with([
+    'vacío' => [''],
+    'espacios' => ['   '],
+    'tabulador' => ["\t"],
+    'salto de línea' => ["\n"],
+    'NBSP' => ["\u{00A0}"],
+]);
 
 it('rechaza un estilo de otro concurso', function () {
     $estiloAjeno = Estilo::factory()->create();

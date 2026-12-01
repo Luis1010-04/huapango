@@ -32,7 +32,8 @@ return new class extends Migration
             $table->timestampsTz();
         });
 
-        DB::statement("ALTER TABLE users ADD CONSTRAINT users_username_check CHECK (username = lower(username) AND btrim(username) <> '')");
+        // ~ '\S': al menos un carácter que no sea blanco (btrim() solo quitaría el espacio).
+        DB::statement("ALTER TABLE users ADD CONSTRAINT users_username_check CHECK (username = lower(username) AND username ~ '\\S')");
         DB::statement(<<<'SQL'
             ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN (
                 'administrador_tecnico', 'encargado_evento', 'organizador', 'auditor',

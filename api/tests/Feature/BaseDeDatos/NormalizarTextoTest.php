@@ -17,7 +17,11 @@ it('normaliza texto con acentos, eñes, mayúsculas y espacios', function (?stri
     'Nicolás Flores' => ['Nicolás Flores', 'nicolas flores'],
     'Zimapán con espacios' => ['  Zimapán  ', 'zimapan'],
     'Ñ y Ú en mayúsculas' => ['ÑANDÚ  Peña', 'nandu pena'],
-    'tabulador y salto de línea' => ["Ixmiquilpan\t\n Hgo.", 'ixmiquilpan hgo.'],
+    'tabulador y salto de línea en medio' => ["Ixmiquilpan\t\n Hgo.", 'ixmiquilpan hgo.'],
+    'tabulador y salto de línea en los extremos' => ["\tZimapán\n", 'zimapan'],
+    'NBSP al final' => ["Zimapán\u{00A0}", 'zimapan'],
+    'NBSP al inicio y en medio' => ["\u{00A0}Los\u{00A0}Ñandúes\t", 'los nandues'],
+    'solo blancos' => [" \t\u{00A0}\n", ''],
     'diéresis' => ['Güemes', 'guemes'],
     'nulo' => [null, null],
 ]);
@@ -29,6 +33,16 @@ it('calcula municipio_norm y grupo_norm de la pareja en la base', function () {
 
     expect($fila?->municipio_norm)->toBe('nicolas flores')
         ->and($fila?->grupo_norm)->toBe('los nandues de zimapan');
+});
+
+it('agrupa como iguales un grupo capturado con y sin blancos de sobra', function () {
+    $concurso = Pareja::factory()->create(['grupo' => 'Los Ñandúes'])->concurso_id;
+    Pareja::factory()->create(['concurso_id' => $concurso, 'grupo' => "Los Ñandúes\t"]);
+    Pareja::factory()->create(['concurso_id' => $concurso, 'grupo' => "\u{00A0}los  ñandues\n"]);
+
+    $grupos = DB::table('parejas')->where('concurso_id', $concurso)->distinct()->pluck('grupo_norm')->all();
+
+    expect($grupos)->toBe(['los nandues']);
 });
 
 it('deja grupo_norm nulo si la pareja no tiene grupo', function () {

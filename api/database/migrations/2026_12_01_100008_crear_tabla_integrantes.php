@@ -40,7 +40,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE integrantes ADD CONSTRAINT integrantes_posicion_check CHECK (posicion IN (1, 2))');
         // El mínimo de 6 años lo valida la regla de categorías, no la base.
         DB::statement('ALTER TABLE integrantes ADD CONSTRAINT integrantes_edad_check CHECK (edad BETWEEN 0 AND 120)');
-        DB::statement("ALTER TABLE integrantes ADD CONSTRAINT integrantes_nombre_check CHECK (btrim(nombres) <> '' AND btrim(apellido_paterno) <> '')");
+        // ~ '\S': al menos un carácter que no sea blanco (btrim() solo quitaría el espacio).
+        DB::statement("ALTER TABLE integrantes ADD CONSTRAINT integrantes_nombre_check CHECK (nombres ~ '\\S' AND apellido_paterno ~ '\\S')");
         DB::statement('CREATE INDEX integrantes_nombre_norm_trgm ON integrantes USING gin (nombre_norm gin_trgm_ops)');
     }
 
