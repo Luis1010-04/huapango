@@ -1,6 +1,6 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.1 · 30-nov-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
+Versión 0.2 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
 Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
 
 ## 1. Convenciones
@@ -9,7 +9,8 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403**.
 - Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español de México; los de validación (`422`), en `es_MX` dentro de la misma respuesta (pendiente de implementar).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.
-- Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`.
+- Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`. La clave es única **por capturador** (la base guarda `(registrada_por, idempotency_key)`): la de otro capturador nunca devuelve una pareja ajena.
+- Las parejas se identifican por **folio** en las rutas (`/parejas/{folio}`); el `uuid` de la base es interno.
 - Listas con paginación: `page`, `per_page` (máx. 100) y bloque `meta`.
 - Límite de peticiones: estricto en `/auth/login`, estándar en el resto.
 
@@ -62,7 +63,7 @@ Campos:
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
 2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto).
-3. La tarjeta debe existir y estar `libre` (ninguna pareja **activa** la tiene); si no, `422` (`tarjeta_ocupada` o `tarjeta_inexistente`). Fuera del rango de la mesa es **aviso**, no error. Los números de la reserva central (751–800) solo los asigna `encargado_evento` (regla pendiente de implementar). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa.
+3. La tarjeta debe existir y estar `libre` (ninguna pareja **activa** la tiene); si no, `422` (`tarjeta_ocupada` o `tarjeta_inexistente`). Fuera del rango de la mesa es **aviso**, no error. Los números de la reserva central (751–800) solo los asigna `encargado_evento` (regla pendiente de implementar). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
 **Avisos posibles:** `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa`, `tarjeta_fuera_de_rango`.
@@ -79,7 +80,9 @@ Reglas:
 | Rol | Habilidades en el ciclo 1 |
 |---|---|
 | capturador | `registro:leer`, `registro:escribir` |
-| todos los demás | solo `auth:*` (reciben 403 en registro) |
+| todos los demás | ninguna (reciben 403 en registro) |
+
+Las habilidades salen de `App\Enums\Rol::habilidades()`. `/auth/login` es público, y `/auth/logout` y `/auth/me` solo exigen un token válido: no piden ninguna habilidad, así que funcionan para cualquier rol. Sanctum compara las habilidades de forma literal (`auth:*` no sería un comodín), por eso no se usa.
 
 La **prueba de matriz de permisos** recorre rol × endpoint y compara con [`SRS.md`](SRS.md) §7.
 

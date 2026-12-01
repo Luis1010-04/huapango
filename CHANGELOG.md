@@ -52,6 +52,13 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `swagger-dev`; `make fresh` los crea e imprime sus credenciales en desarrollo.
 - Pruebas de las restricciones de la base, de los seeders y suite `tests/Concurrencia` (procesos en paralelo
   pidiendo folios), que también corre en CI.
+- Reserva central de tarjetas en `concursos` (`reserva_desde`, `reserva_hasta`) y triggers
+  `mesas_fuera_de_reserva` y `concursos_reserva_sin_mesas`: ningún rango de mesa la invade.
+- `concursos_un_solo_activo`: solo un concurso activo a la vez.
+- `integrantes.concurso_id` con llaves compuestas hacia `parejas` y `categorias`.
+- `parejas_categoria_sistema_check`: con categoría de origen `sistema`, la vigente es la calculada.
+- Datasets de prueba para cada condición de las restricciones y para los bordes del catálogo (edades y
+  números de tarjeta).
 
 ### Changed
 
@@ -59,6 +66,22 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `remember_token`. Su migración se editó (sin `alter`) y se renombró para correr después de `mesas`.
 - Tarjetas sin estado ni "anulada": el número es único entre parejas activas y se libera al dar de baja una
   pareja; la corrección del número es un `UPDATE` que queda en bitácora.
+- `CatalogoSeeder`: manda la base. Crea lo que falta y no sobrescribe lo existente (cuota, fechas, rangos,
+  estilos desactivados, reserva); crea solo las tarjetas que falten y avisa, sin corregir, de las que ya no
+  coinciden con el rango de su mesa.
+- `idempotency_key` única por capturador (`registrada_por`, `idempotency_key`), ya no global.
+- La suite `tests/Concurrencia` ya no usa `DatabaseTruncation`: cada prueba borra solo las filas que creó.
+- SRS: RF-INS-13, RF-INS-14 (rangos, reserva y número libre tras la baja), RNF-07 (750 parejas), RN-01,
+  RN-03, RF-RES-01 (cadena de hash pendiente) y pendiente 7 resuelto. Glosario y arquitectura: el número es
+  único entre parejas activas.
+- `API.md`: login, logout y me no piden habilidades; los roles distintos de capturador no tienen ninguna.
+  Las parejas se identifican por folio; el `uuid` es interno.
+
+### Fixed
+
+- `normalizar_texto()` recorta tabulador, salto de línea y NBSP en los extremos (antes dejaba un espacio
+  sobrante). Los `CHECK` de "no vacío" usan `~ '\S'`, que no acepta un texto hecho solo de blancos.
+- La bitácora rechaza `TRUNCATE`, también en cascada desde `concursos` o `users`.
 - PHP 8.4 como única versión: `composer.json` (`^8.4`, plataforma 8.4.0) y CI sin la matriz 8.3/8.4.
 - CI: corre en todo PR hacia `main` y `develop` y en push a esas ramas (antes, solo con cambios en `api/**`).
   Las actions de terceros se fijan por SHA de commit.
