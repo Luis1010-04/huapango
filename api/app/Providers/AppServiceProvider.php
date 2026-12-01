@@ -2,11 +2,17 @@
 
 namespace App\Providers;
 
+use App\Actions\Acceso\ValidarTokenDeAcceso;
 use App\Domain\Acceso\MatrizPermisos;
 use App\Domain\Acceso\Permiso;
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +30,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->definirPermisos();
+        $this->definirLimitesDePeticiones();
+
+        // Una sola regla decide si un token sigue sirviendo: usuario activo y caducidad (global o por rol).
+        Sanctum::authenticateAccessTokensUsing(
+            static fn (PersonalAccessToken $token, bool $vigente): bool => app(ValidarTokenDeAcceso::class)->handle($token, $vigente),
+        );
     }
 
     /**
@@ -38,5 +50,23 @@ class AppServiceProvider extends ServiceProvider
                 static fn (User $usuario): bool => MatrizPermisos::permite($usuario->role, $permiso),
             );
         }
+    }
+
+    /**
+     * Límites de peticiones (docs/API.md §1). La IP es la del dispositivo (config/trustedproxy.php).
+     */
+    private function definirLimitesDePeticiones(): void
+    {
+        // Estricto en el login, por IP; el bloqueo por usuario va aparte (IniciarSesion).
+        RateLimiter::for('login', static fn (Request $request): Limit => Limit::perMinute((int) config('acceso.login_por_minuto'))
+            ->by('login|'.$request->ip()));
+
+        // Estándar en el resto, por usuario autenticado; sin token, por IP.
+        RateLimiter::for('api', static function (Request $request): Limit {
+            $usuario = $request->user('sanctum');
+
+            return Limit::perMinute((int) config('acceso.api_por_minuto'))
+                ->by($usuario instanceof User ? "usuario|{$usuario->id}" : 'ip|'.$request->ip());
+        });
     }
 }

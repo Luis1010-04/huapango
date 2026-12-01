@@ -33,7 +33,7 @@ define require_bin
 @test -f api/vendor/bin/$(1) || { echo "ERROR: falta $(1) en api/vendor/bin. Ejecuta: make setup"; exit 1; }
 endef
 
-.PHONY: help setup up down restart build ps logs shell tinker psql migrate seed fresh test lint \
+.PHONY: help setup up down restart build ps logs shell tinker psql migrate seed fresh desbloquear test lint \
 	    lint-fix analyse docs ci backup restore clean \
 	    _docker _env _deps _dev _running _db_running _restore_file
 
@@ -122,6 +122,10 @@ seed: _running ## Ejecuta seeders (opcional: SEEDER=DevelopmentSeeder)
 
 fresh: _dev _running ## Borra y recrea la base con seeders (solo perfil dev)
 	$(ARTISAN) migrate:fresh --seed
+
+desbloquear: _running ## Quita el bloqueo por intentos de un usuario: make desbloquear USUARIO=<username> [MOTIVO="..."]
+	@test -n "$(USUARIO)" || { echo "ERROR: indica el usuario: make desbloquear USUARIO=<username> [MOTIVO=\"...\"]"; exit 1; }
+	$(ARTISAN) usuarios:desbloquear "$(USUARIO)" $(if $(MOTIVO),--motivo="$(MOTIVO)")
 
 backup: _db_running ## Respalda la base (pg_dump, formato custom) en backups/
 	@mkdir -p $(BACKUP_DIR)

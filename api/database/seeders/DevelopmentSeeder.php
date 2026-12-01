@@ -123,9 +123,7 @@ final class DevelopmentSeeder extends Seeder
 
         $mesas = [];
         foreach ($concurso->mesas()->with('categoria')->get() as $mesa) {
-            if ($mesa->categoria !== null) {
-                $mesas[$mesa->categoria->clave] = $mesa;
-            }
+            $mesas[$mesa->categoria->clave] = $mesa;
         }
 
         return $mesas;

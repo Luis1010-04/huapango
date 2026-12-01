@@ -6,6 +6,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -55,6 +56,12 @@ function esperarRechazo(string $restriccion, Closure $accion): void
     expect(fn () => DB::transaction($accion))->toThrow(QueryException::class, $restriccion);
 }
 
+/** PIN de los usuarios de las pruebas de acceso (se pasa como password: el modelo lo guarda con hash). */
+const PIN_CORRECTO = '482915';
+
+/** Un PIN válido de formato que no es el de nadie. */
+const PIN_INCORRECTO = '913570';
+
 /**
  * Usuario activo con el rol dado; si es capturador, con una mesa nueva.
  *
@@ -75,6 +82,18 @@ function usuarioConRol(Rol $rol, array $atributos = []): User
 function tokenDe(User $usuario, ?array $habilidades = null, string $dispositivo = 'tableta-prueba'): string
 {
     return $usuario->createToken($dispositivo, $habilidades ?? $usuario->role->habilidades())->plainTextToken;
+}
+
+/**
+ * POST /api/v1/auth/login desde la IP dada (la que Nginx entrega en REMOTE_ADDR).
+ */
+function intentarLogin(string $username, string $pin, string $dispositivo = 'tableta-prueba', string $ip = '192.168.1.20'): TestResponse
+{
+    return test()->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/auth/login', [
+        'username' => $username,
+        'pin' => $pin,
+        'device_name' => $dispositivo,
+    ]);
 }
 
 /**

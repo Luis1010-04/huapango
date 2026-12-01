@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Cada endpoint declara su permiso de la tabla central: ExigirPermiso::para(Modulo, Accion).
         $middleware->alias([ExigirPermiso::ALIAS => ExigirPermiso::class]);
+
+        // Límite estándar de peticiones en todo el API (limitador "api", AppServiceProvider).
+        $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
