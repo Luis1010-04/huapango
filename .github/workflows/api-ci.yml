@@ -1,23 +1,24 @@
-# CI del API (Laravel, carpeta api/).
+# CI del monorepo (hoy, el API Laravel en api/).
 #
-# Solo corre si cambian api/**, docker-compose.yml o este workflow.
-# El frontend tendrá su propio workflow en .github/workflows/web-ci.yml,
-# con filtro "paths: [web/**, docker-compose.yml, .github/workflows/web-ci.yml]".
+# Corre en todo PR hacia main y develop, en cada push a esas ramas y a mano.
+# El job "changes" decide si hay cambios relevantes para el API (api/**, docker-compose.yml,
+# docker/** o este workflow); si no los hay, lint, analyse, test, security y docker-build se omiten.
+#
+# "gate" es el ÚNICO check obligatorio en la protección de ramas: siempre corre y falla si
+# "changes" no terminó bien o si algún job falló, se canceló o se omitió habiendo cambios.
+# El frontend (web/) se agregará a ESTE workflow (otro filtro en "changes" y sus jobs en
+# "gate.needs"), no en uno aparte, para que "gate" siga cubriéndolo todo.
+#
+# Las actions de terceros se fijan por SHA de commit (versión en el comentario); las de
+# GitHub (actions/*) por versión mayor.
 
 name: API CI
 
 on:
   push:
     branches: [main, develop]
-    paths:
-      - "api/**"
-      - "docker-compose.yml"
-      - ".github/workflows/api-ci.yml"
   pull_request:
-    paths:
-      - "api/**"
-      - "docker-compose.yml"
-      - ".github/workflows/api-ci.yml"
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
@@ -38,14 +39,42 @@ env:
   COMPOSER_NO_INTERACTION: "1"
 
 jobs:
+  changes:
+    name: Detectar cambios
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lista los archivos del PR con la API
+    outputs:
+      # En ejecuciones manuales se corre todo.
+      api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          # En push compara con el commit anterior de la misma rama (en PR se ignora).
+          base: ${{ github.ref_name }}
+          filters: |
+            api:
+              - "api/**"
+              - "docker-compose.yml"
+              - "docker/**"
+              - ".github/workflows/api-ci.yml"
+
   lint:
     name: Lint (Pint)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           extensions: ${{ env.PHP_EXTENSIONS }}
@@ -68,12 +97,14 @@ jobs:
 
   analyse:
     name: Análisis estático (Larastan)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           extensions: ${{ env.PHP_EXTENSIONS }}
@@ -96,6 +127,8 @@ jobs:
 
   test:
     name: Pruebas (Pest, PHP 8.4, PostgreSQL 17)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -123,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           extensions: ${{ env.PHP_EXTENSIONS }}
@@ -152,12 +185,14 @@ jobs:
 
   security:
     name: Seguridad (composer audit)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -169,6 +204,8 @@ jobs:
 
   docker-build:
     name: Imagen Docker (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -178,9 +215,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./api
           target: ${{ matrix.target }}
@@ -200,3 +237,52 @@ jobs:
         if: matrix.target == 'prod'
         working-directory: .
         run: docker run --rm huapango-api:ci-prod php artisan --version
+
+  # Único check obligatorio en la protección de ramas.
+  gate:
+    name: gate
+    if: always()
+    needs: [changes, lint, analyse, test, security, docker-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Revisar el resultado de los jobs
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          API_CHANGED: ${{ needs.changes.outputs.api }}
+          RESULTS: >-
+            lint=${{ needs.lint.result }}
+            analyse=${{ needs.analyse.result }}
+            test=${{ needs.test.result }}
+            security=${{ needs.security.result }}
+            docker-build=${{ needs.docker-build.result }}
+        run: |
+          echo "changes=${CHANGES_RESULT} (cambios relevantes: ${API_CHANGED:-sin dato})"
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::El job changes terminó en '${CHANGES_RESULT}'; no se puede saber qué validar."
+            exit 1
+          fi
+
+          fallo=0
+          for par in $RESULTS; do
+            job="${par%%=*}"
+            resultado="${par#*=}"
+            echo "${job}=${resultado}"
+            if [ "$resultado" = "success" ]; then
+              continue
+            fi
+            # "skipped" solo vale si changes terminó bien y no detectó cambios relevantes.
+            if [ "$resultado" = "skipped" ] && [ "$API_CHANGED" = "false" ]; then
+              continue
+            fi
+            echo "::error::El job ${job} terminó en '${resultado}'."
+            fallo=1
+          done
+
+          if [ "$fallo" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Todo en orden: los jobs pasaron o se omitieron por no haber cambios relevantes."

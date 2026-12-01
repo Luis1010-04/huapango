@@ -133,19 +133,27 @@ El resto (`LOG_*`, `BCRYPT_ROUNDS`, `MAIL_MAILER`, …) conserva los valores del
 - `backups/`: respaldos de `make backup` (fuera de Git).
 
 ## 7. Integración continua (GitHub Actions)
-Workflow `.github/workflows/api-ci.yml`. Corre en cada push a `main` y `develop`, en cada PR y a mano (`workflow_dispatch`), **solo si cambian** `api/**`, `docker-compose.yml` o el propio workflow. Un PR que solo toca documentación no lo dispara. El frontend tendrá su propio workflow (`web-ci.yml`).
+Workflow `.github/workflows/api-ci.yml`. Corre en **todo PR** hacia `main` y `develop`, en cada push a esas ramas y a mano (`workflow_dispatch`). El job `changes` decide si hay cambios relevantes (`api/**`, `docker-compose.yml`, `docker/**` o el propio workflow); si no los hay, por ejemplo en un PR que solo toca documentación, los demás trabajos se omiten. En una ejecución manual corre todo.
+
+**El único check obligatorio en la protección de ramas es `gate`.** Siempre corre y depende de todos los trabajos:
+- Falla si `changes` no terminó bien, o si algún trabajo falló o se canceló.
+- Solo acepta trabajos omitidos cuando `changes` terminó bien y no detectó cambios relevantes.
+
+El frontend (`web/`) se agregará a este mismo workflow (otro filtro en `changes` y sus trabajos en `gate`), no en uno aparte, para que `gate` lo cubra.
 
 | Trabajo | Qué verifica |
 |---|---|
+| `changes` | Detecta cambios relevantes (`dorny/paths-filter`) |
 | `lint` | Pint |
 | `analyse` | Larastan |
 | `test` | Pest con PostgreSQL 17 como servicio (base `huapango_test`) |
 | `security` | `composer validate --strict` y `composer audit` |
 | `docker-build` | Que construyan las imágenes `dev` y `prod`, que corran sin root, que PHP-FPM arranque y, en `prod`, que Laravel arranque |
+| `gate` | Resultado final; check obligatorio |
 
-PHP 8.4 es la única versión soportada. Pendientes: verificar que el OpenAPI generado esté al día y que cada PR modifique `CHANGELOG.md`.
+PHP 8.4 es la única versión soportada (sin matriz). Las actions de terceros se fijan por SHA de commit, con la versión en un comentario; las de GitHub (`actions/*`), por versión mayor. Pendientes: verificar que el OpenAPI generado esté al día y que cada PR modifique `CHANGELOG.md`.
 
-En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímera. Verificaciones obligatorias en la protección de ramas.
+En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímera. En la protección de `main` y `develop`, marca `gate` como check obligatorio (solo ese).
 
 ## 8. Operación sin internet (día del evento)
 1. Con internet, construir las imágenes del perfil `evento` (`make build PROFILE=evento`) y empaquetarlas (pendiente: objetivo de `make` para hacerlo).
