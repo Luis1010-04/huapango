@@ -14,6 +14,14 @@ x-hardening: &hardening
   security_opt:
     - no-new-privileges:true
 
+# Rotación de logs (json-file): como máximo 5 archivos de 10 MB por contenedor,
+# para que un evento largo no llene el disco del servidor.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 # Conexión a la base: única fuente de verdad en ../.env (raíz del repo).
 x-db-env: &db-env
   DB_CONNECTION: pgsql
@@ -26,6 +34,7 @@ x-db-env: &db-env
 x-app: &app
   <<: *hardening
   restart: unless-stopped
+  logging: *logging
   cap_drop: [ALL]
   depends_on:
     db:
@@ -40,6 +49,8 @@ services:
     image: postgres:17.12-alpine3.24
     profiles: [dev, evento]
     restart: unless-stopped
+    logging: *logging
+    mem_limit: 1g
     shm_size: 128mb
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
@@ -65,6 +76,8 @@ services:
   app:
     <<: *app
     profiles: [dev]
+    # Holgado: Larastan corre aquí con --memory-limit=1G y Composer usa este mismo contenedor.
+    mem_limit: 2g
     build:
       context: ./api
       target: dev
@@ -84,6 +97,7 @@ services:
   app-evento:
     <<: *app
     profiles: [evento]
+    mem_limit: 1g
     build:
       context: ./api
       target: prod
@@ -106,6 +120,8 @@ services:
     image: nginxinc/nginx-unprivileged:1.30.6-alpine3.24
     profiles: [dev, evento]
     restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
     cap_drop: [ALL]
     read_only: true
     tmpfs:
