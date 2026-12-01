@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoPareja;
+use App\Enums\OrigenCategoria;
+use App\Enums\OrigenRegistro;
+use Database\Factories\ParejaFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Pareja inscrita. id es interno; uuid es la referencia pública. Borrado lógico con estado.
+ * municipio_norm y grupo_norm las calcula la base (columnas generadas).
+ */
+#[Table('parejas')]
+#[Fillable([
+    'concurso_id', 'estilo_id', 'folio', 'tarjeta_id', 'mesa_id', 'categoria_id', 'categoria_calculada_id',
+    'categoria_origen', 'categoria_observacion', 'promedio_edad', 'diferencia_edad', 'municipio', 'grupo',
+    'telefono', 'observaciones', 'origen_registro', 'estado_inscripcion', 'estado', 'inactivada_at',
+    'inactivada_por', 'motivo_inactivacion', 'registrada_por', 'idempotency_key',
+])]
+class Pareja extends Model
+{
+    /** @use HasFactory<ParejaFactory> */
+    use HasFactory;
+
+    use HasUuids;
+
+    /**
+     * Solo uuid se genera como identificador único; la llave primaria sigue siendo id.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'categoria_origen' => OrigenCategoria::class,
+            'origen_registro' => OrigenRegistro::class,
+            'estado_inscripcion' => EstadoInscripcion::class,
+            'estado' => EstadoPareja::class,
+            'promedio_edad' => 'decimal:2',
+            'diferencia_edad' => 'integer',
+            'inactivada_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Concurso, $this>
+     */
+    public function concurso(): BelongsTo
+    {
+        return $this->belongsTo(Concurso::class);
+    }
+
+    /**
+     * @return BelongsTo<Estilo, $this>
+     */
+    public function estilo(): BelongsTo
+    {
+        return $this->belongsTo(Estilo::class);
+    }
+
+    /**
+     * @return BelongsTo<Tarjeta, $this>
+     */
+    public function tarjeta(): BelongsTo
+    {
+        return $this->belongsTo(Tarjeta::class);
+    }
+
+    /**
+     * @return BelongsTo<Mesa, $this>
+     */
+    public function mesa(): BelongsTo
+    {
+        return $this->belongsTo(Mesa::class);
+    }
+
+    /**
+     * @return BelongsTo<Categoria, $this>
+     */
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class);
+    }
+
+    /**
+     * @return BelongsTo<Categoria, $this>
+     */
+    public function categoriaCalculada(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class, 'categoria_calculada_id');
+    }
+
+    /**
+     * @return HasMany<Integrante, $this>
+     */
+    public function integrantes(): HasMany
+    {
+        return $this->hasMany(Integrante::class)->orderBy('posicion');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function registradaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registrada_por');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function inactivadaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'inactivada_por');
+    }
+}

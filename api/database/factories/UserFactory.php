@@ -2,6 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Enums\EstadoUsuario;
+use App\Enums\Rol;
+use App\Models\Mesa;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -13,9 +16,9 @@ use Illuminate\Support\Str;
 class UserFactory extends Factory
 {
     /**
-     * The current password being used by the factory.
+     * Hash del PIN de prueba (solo pruebas; los usuarios de desarrollo usan PIN aleatorio).
      */
-    protected static ?string $password;
+    protected static ?string $pin = null;
 
     /**
      * Define the model's default state.
@@ -25,21 +28,31 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'username' => Str::lower(fake()->unique()->userName()),
+            'nombre' => fake()->name(),
+            'password' => static::$pin ??= Hash::make('000000'),
+            'role' => Rol::Auditor,
+            'mesa_id' => null,
+            'estado' => EstadoUsuario::Activo,
         ];
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
+     * Cualquier rol que no requiere mesa.
      */
-    public function unverified(): static
+    public function conRol(Rol $rol): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+        return $this->state(fn () => ['role' => $rol, 'mesa_id' => null]);
+    }
+
+    /**
+     * Capturador con su mesa (si no se indica, se crea una).
+     */
+    public function capturador(?Mesa $mesa = null): static
+    {
+        return $this->state(fn () => [
+            'role' => Rol::Capturador,
+            'mesa_id' => $mesa !== null ? $mesa->id : Mesa::factory(),
         ]);
     }
 }
