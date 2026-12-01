@@ -41,13 +41,13 @@ Los documentos cambian con el proyecto. Un cambio de reglas se hace por PR **sob
 | Entorno | Docker Compose + Makefile. Windows: repositorio **dentro de WSL2 (Ubuntu)**; Git Bash es solo la alternativa |
 | Licencia | Código propietario (`proprietary`) |
 
-**Ya implementadas:** caducidad de 12 horas de los tokens (`SANCTUM_TOKEN_EXPIRATION`, en minutos; vacío o 0 usan 720) y Swagger UI apagado en el perfil `evento` (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` no existen).
+**Ya implementadas:** caducidad de 12 horas de los tokens (`SANCTUM_TOKEN_EXPIRATION`, en minutos; vacío o 0 usan 720); Swagger UI apagado en el perfil `evento` (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` no existen); acceso con usuario + PIN, un token por dispositivo y bloqueo por intentos; autorización con la tabla central de permisos; errores en `application/problem+json` con `codigo` estable ([`docs/API.md`](docs/API.md) §2, §3 y §6).
 
 **Decidida y pendiente de implementar** (no la des por hecha; llega en su propia tarea):
-- Mensajes de validación en español de México (`es_MX`) dentro de respuestas `application/problem+json`.
+- Mensajes de validación en español de México (`es_MX`) en todas las respuestas `422` (el formato `application/problem+json` ya existe; hoy solo el login trae sus mensajes en español).
 
 ## 5. Comandos (siempre vía `make`, desde la raíz; ver [`docs/ENTORNO.md`](docs/ENTORNO.md))
-`make setup` · `make up` · `make down` · `make restart` · `make build` · `make ps` · `make logs` · `make shell` · `make tinker` · `make psql` · `make migrate` · `make seed` · `make fresh` · `make test` · `make lint` · `make lint-fix` · `make analyse` · `make docs` · `make ci` · `make backup` · `make restore` · `make clean`. `make help` los lista.
+`make setup` · `make up` · `make down` · `make restart` · `make build` · `make ps` · `make logs` · `make shell` · `make tinker` · `make psql` · `make migrate` · `make seed` · `make fresh` · `make desbloquear` · `make test` · `make lint` · `make lint-fix` · `make analyse` · `make docs` · `make ci` · `make backup` · `make restore` · `make clean`. `make help` los lista.
 
 Nunca ejecutes `php`, `composer` ni `artisan` en tu máquina. Lo que no tenga objetivo de `make` se corre dentro del contenedor, desde la raíz:
 
@@ -72,6 +72,7 @@ docker compose exec app php artisan boost:update
 
 ## 7. Seguridad y mínimo privilegio (innegociable)
 - Todo está **denegado por defecto**. Cada endpoint declara el rol permitido, y el servidor lo valida (Policy + habilidad del token). Esconder un botón no es seguridad.
+- Cada ruta nueva lleva `auth:sanctum` y declara su permiso de la **tabla central** con `ExigirPermiso::para(Modulo::..., Accion::...)`: los roles se autorizan ahí (`api/app/Domain/Acceso/MatrizPermisos.php`, la matriz del SRS §7), nunca con `if ($user->role === ...)` sueltos. Ver [`docs/API.md`](docs/API.md) §6. Una prueba falla si una ruta no lo hace.
 - Autenticación **solo por token por dispositivo** (`Authorization: Bearer`). Sin sesiones ni cookies de SPA.
 - Un capturador solo ve y modifica **parejas de su mesa**.
 - `403` para rol sin permiso, `401` sin token. Nunca `404` para ocultar permisos salvo recursos de otra mesa.

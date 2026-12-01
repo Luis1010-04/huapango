@@ -59,6 +59,28 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `parejas_categoria_sistema_check`: con categoría de origen `sistema`, la vigente es la calculada.
 - Datasets de prueba para cada condición de las restricciones y para los bordes del catálogo (edades y
   números de tarjeta).
+- Acceso (`POST /api/v1/auth/login`, `POST /auth/logout`, `GET /auth/me`): usuario + PIN de 6 dígitos, un
+  token de Sanctum por dispositivo (`device_name`) con las habilidades del rol; volver a entrar desde el mismo
+  dispositivo reemplaza solo el token anterior de ese usuario. `me` devuelve usuario, rol, mesa (capturador)
+  y habilidades; `logout` revoca solo el token actual.
+- Bloqueo por intentos fallidos (`LOGIN_MAX_INTENTOS=5`, `LOGIN_BLOQUEO_MINUTOS=15`) con
+  `users.intentos_fallidos` y `bloqueado_hasta`: `429 acceso_bloqueado` con `Retry-After`. Entrar bien
+  reinicia el contador. Comando `usuarios:desbloquear` y objetivo `make desbloquear USUARIO=... [MOTIVO=...]`.
+- Límite de peticiones: 10 por minuto por IP en `/auth/login` (`LOGIN_LIMITE_POR_MINUTO`) y 120 por minuto
+  por usuario en el resto del API.
+- Autorización: tabla central de permisos (`App\Domain\Acceso\MatrizPermisos`, la matriz del SRS §7 celda
+  por celda), un Gate por permiso y middleware `permiso` (`ExigirPermiso::para(Modulo, Accion)`) que exige
+  además la habilidad del token. Prueba que compara la tabla con el SRS y otra que exige token y permiso en
+  toda ruta nueva de `/api/v1`.
+- Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
+- Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP y
+  dispositivo.
+- OpenAPI de los endpoints de acceso con el esquema bearer (botón Authorize) y esquemas compartidos
+  (`Problema`, `UsuarioActual`, `Sesion`, `Mesa`).
+- Subred fija para la red de Docker (`DOCKER_SUBNET`, `172.30.0.0/24`) y `TRUSTED_PROXIES`: Laravel solo
+  confía en `X-Forwarded-For`/`-Proto` desde esa red, y así `request()->ip()` es la IP del dispositivo.
+- `docs/` montado de solo lectura en el contenedor `app` (`/var/www/docs`) para las pruebas que leen el SRS;
+  un cambio en `docs/SRS.md` dispara la CI del API.
 
 ### Changed
 
@@ -76,6 +98,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   único entre parejas activas.
 - `API.md`: login, logout y me no piden habilidades; los roles distintos de capturador no tienen ninguna.
   Las parejas se identifican por folio; el `uuid` es interno.
+- `API.md` v0.3: detalle del acceso, tabla de códigos de error, autorización en dos capas y explícito que
+  ENC, ORG, AUD y COB reciben 403 en registro en este ciclo porque su token no trae habilidades.
+- Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
+- Recrear la red de Docker una vez por la subred fija: `make down && make up`.
 
 ### Fixed
 
@@ -92,3 +118,11 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Los tokens de Sanctum caducan a las 12 horas; un valor vacío o 0 también usa 720 minutos.
 - Sanctum autentica solo por token Bearer: sin dominios *stateful* ni guard de sesión, sin el middleware
   de cookies y CSRF de SPA, y sin la ruta `/sanctum/csrf-cookie` (404).
+- Login sin enumeración de usuarios: misma respuesta (`401 credenciales_invalidas`) y mismo tiempo mínimo
+  para usuario inexistente, inactivo o PIN incorrecto; los usuarios inexistentes también se "bloquean".
+- El token de un usuario inactivo deja de servir de inmediato (una sola regla en
+  `Sanctum::authenticateAccessTokensUsing`, preparada para una caducidad por rol).
+- El comodín `*` de Sanctum no concede habilidades en el middleware `permiso`.
+- Nginx reemplaza los `X-Forwarded-*` del cliente: nadie puede inventar su IP para saltarse los límites ni
+  ensuciar la bitácora.
+- La bitácora nunca guarda el PIN ni el token.
