@@ -1,0 +1,36 @@
+# Nada de secretos ni artefactos locales dentro de la imagen.
+.env
+.env.*
+auth.json
+.git
+.github
+
+# Dependencias y cachés: se instalan/generan dentro de la imagen.
+vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+bootstrap/cache/*.php
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+storage/api-docs/*
+storage/pail/*
+
+# Pruebas y herramientas de calidad (la imagen dev monta el código; no las copia).
+tests/
+phpunit.xml
+phpstan.neon
+pint.json
+
+# Herramientas de desarrollo y agentes (no se necesitan en ejecución).
+.ai/
+.claude/
+.mcp.json
+boost.json
+CLAUDE.md
+AGENTS.md
+Dockerfile
+.dockerignore

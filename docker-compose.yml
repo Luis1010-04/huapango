@@ -1,0 +1,142 @@
+# Plataforma del XLII Concurso Nacional de Huapango Profesional.
+#
+# Perfiles (se eligen con COMPOSE_PROFILES en .env, uno a la vez):
+#   dev     código montado desde ./api, dependencias de desarrollo, puerto solo en 127.0.0.1.
+#   evento  imagen inmutable (sin dependencias dev), APP_ENV=production, expuesto a la LAN
+#           (en .env: HTTP_BIND=0.0.0.0).
+#
+# Servicios: db (PostgreSQL), app / app-evento (PHP-FPM) y proxy (Nginx, puerto 8080).
+# El frontend (web/) se agregará como un servicio más (ver bloque comentado al final).
+
+name: huapango
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+
+# Conexión a la base: única fuente de verdad en ../.env (raíz del repo).
+x-db-env: &db-env
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_DATABASE: ${DB_DATABASE:?Define DB_DATABASE en .env (copia .env.example)}
+  DB_USERNAME: ${DB_USERNAME:?Define DB_USERNAME en .env}
+  DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+
+x-app: &app
+  <<: *hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  depends_on:
+    db:
+      condition: service_healthy
+  networks:
+    default:
+      aliases: [php] # el proxy siempre apunta a "php:9000", sea dev o evento
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:17.12-alpine3.24
+    profiles: [dev, evento]
+    restart: unless-stopped
+    shm_size: 128mb
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=es-MX
+      DB_TEST_DATABASE: ${DB_TEST_DATABASE-}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # API en desarrollo: el código se monta; Laravel lee ./api/.env directamente.
+  app:
+    <<: *app
+    profiles: [dev]
+    build:
+      context: ./api
+      target: dev
+      args:
+        APP_UID: ${APP_UID:-1000}
+        APP_GID: ${APP_GID:-1000}
+    image: huapango-api:dev
+    environment:
+      <<: *db-env
+    volumes:
+      - ./api:/var/www/html
+      - composer-cache:/home/app/.composer
+      # Guías propias para Laravel Boost: fuente única en la raíz del monorepo.
+      - ./.ai/guidelines:/var/www/html/.ai/guidelines:ro
+
+  # API para el evento: imagen inmutable; la configuración llega por variables de entorno.
+  app-evento:
+    <<: *app
+    profiles: [evento]
+    build:
+      context: ./api
+      target: prod
+    image: huapango-api:evento
+    env_file:
+      - path: ./api/.env
+        required: true
+    environment:
+      <<: *db-env
+      APP_ENV: production
+      APP_DEBUG: "false"
+      L5_SWAGGER_GENERATE_ALWAYS: "false"
+    volumes:
+      - api-storage:/var/www/html/storage
+
+  proxy:
+    <<: *hardening
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine3.24
+    profiles: [dev, evento]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+        required: false
+      app-evento:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # --- Frontend (pendiente: stack por definir) ------------------------------
+  # web:
+  #   <<: *hardening
+  #   build:
+  #     context: ./web
+  #   profiles: [dev, evento]
+  #   restart: unless-stopped
+  #   cap_drop: [ALL]
+  # (y en proxy.depends_on agregar "web"; ver docker/nginx/default.conf)
+
+volumes:
+  db-data:
+  api-storage:
+  composer-cache:

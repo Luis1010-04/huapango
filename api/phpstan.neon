@@ -1,0 +1,13 @@
+includes:
+  - vendor/larastan/larastan/extension.neon
+
+parameters:
+  # Proyecto nuevo: nivel estricto desde el inicio (subirlo después cuesta más).
+  level: 8
+  # config/ queda fuera: son archivos por defecto de Laravel y de paquetes (env() es mixed).
+  paths:
+    - app/
+    - bootstrap/app.php
+    - database/
+    - routes/
+  tmpDir: storage/framework/cache/phpstan
