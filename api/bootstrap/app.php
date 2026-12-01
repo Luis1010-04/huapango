@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\RenderizadorDeProblemas;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,10 +15,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // No hay pantalla de inicio de sesión: quien llega sin token recibe 401, nunca una
+        // redirección (por defecto Laravel iría a route('login'), que no existe, y daría 500).
+        $middleware->redirectGuestsTo(null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Todo error del API sale como application/problem+json con un código estable (docs/API.md §2).
+        $exceptions->render(fn (Throwable $e, Request $request) => $request->is('api/*')
+            ? app(RenderizadorDeProblemas::class)->render($e)
+            : null);
     })->create();
