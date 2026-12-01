@@ -96,6 +96,8 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       L5_SWAGGER_GENERATE_ALWAYS: "false"
+      # Swagger UI y su JSON no existen en el evento (/api/documentation y /docs dan 404).
+      L5_SWAGGER_ENABLED: "false"
     volumes:
       - api-storage:/var/www/html/storage
 
