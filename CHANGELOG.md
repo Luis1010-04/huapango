@@ -72,6 +72,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   por celda), un Gate por permiso y middleware `permiso` (`ExigirPermiso::para(Modulo, Accion)`) que exige
   además la habilidad del token. Prueba que compara la tabla con el SRS y otra que exige token y permiso en
   toda ruta nueva de `/api/v1`.
+- El capturador lee catálogos, su mesa, tarjetas y las parejas de su mesa con `registro:leer`
+  (`configuracion.ver` e `inscripciones.ver`); ENC, ORG, AUD y COB siguen recibiendo 403 en esas lecturas.
 - Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
 - Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP y
   dispositivo.

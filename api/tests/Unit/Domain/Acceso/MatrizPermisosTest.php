@@ -58,10 +58,10 @@ test('la tabla central coincide celda por celda con la matriz de docs/SRS.md §7
     expect($tabla)->toEqual($srs);
 });
 
-test('el lector de la matriz ignora las notas entre paréntesis', function () {
+test('el lector de la matriz ignora las notas entre paréntesis, aunque traigan comas y dos puntos', function () {
     $matriz = LectorMatrizSrs::leer(seccionDeMatriz(
         ENCABEZADO_SRS,
-        '| M10 Cálculo y ranking | V,E (con motivo) | V | — (solo estado de hojas) | V,C,A | — | — | C,E (su mesa) | — |',
+        '| M10 Cálculo y ranking | V,E (con motivo) | V (solo lo que necesita la captura: estilos, cuota y su mesa) | — (solo estado de hojas) | V,C,A | — | — | V,C,E (su mesa) | — |',
     ));
 
     expect($matriz)->toBe(['M10' => [
@@ -71,7 +71,7 @@ test('el lector de la matriz ignora las notas entre paréntesis', function () {
         'auditor' => 'V,C,A',
         'jurado' => '',
         'maestro_ceremonia' => '',
-        'capturador' => 'C,E',
+        'capturador' => 'V,C,E',
         'cobrador' => '',
     ]]);
 });

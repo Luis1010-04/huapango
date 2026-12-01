@@ -33,9 +33,9 @@ final class MatrizPermisos
      */
     private const TABLA = [
         // ADT     ENC      ORG    AUD      JUR    MC   CAP    COB
-        'M01' => ['V,E', 'V,E', 'V', '', '', '', '', ''],          // ENC: con motivo
+        'M01' => ['V,E', 'V,E', 'V', '', '', '', 'V', ''],         // ENC: con motivo · CAP: solo lo que necesita la captura (estilos, categorías, rangos de edad, cuota y su mesa)
         'M02' => ['C,E', 'V', '', '', '', '', '', ''],
-        'M03' => ['C', 'V,E,A', 'V', 'V', '', '', 'C,E', 'V'],     // ADT: importar CSV · AUD: filtros, imprime · CAP: su mesa · COB: datos
+        'M03' => ['C', 'V,E,A', 'V', 'V', '', '', 'V,C,E', 'V'],   // ADT: importar CSV · AUD: filtros, imprime · CAP: su mesa · COB: datos
         'M16' => ['', 'V,A', 'V', 'V', '', '', '', 'C,E'],         // ENC: anular, excepciones · ORG: solo estado de pago · COB: sus cobros
         'M04' => ['', 'V,A', 'C,E', 'V,A', '', '', '', ''],        // ENC y AUD: autorizan, imprimen · ORG: solo pagadas
         'M05' => ['', 'V,A', 'C,E', 'V', '', '', '', ''],          // ENC: excepciones
@@ -47,17 +47,22 @@ final class MatrizPermisos
         'M11' => ['', 'V,A', '', 'V,C,A', '', '', '', ''],
         'M12' => ['', 'V,A', 'V', 'V,A', '', '', '', ''],
         'M13' => ['V,E', 'V', '', 'V', '', '', '', ''],            // ADT: restaurar
-        'M14' => ['E', 'V', '', '', '', '', '', ''],               // ADT: token
+        'M14' => ['E', 'V', '', '', '', '', '', ''],               // ADT: enlace
         'M15' => ['', 'V,C', '', 'V', '', '', '', ''],
         'M17' => ['', 'V,C', 'V', 'V,C', '', '', '', 'V,C'],       // ORG: listado de bloques · COB: su corte de caja
     ];
 
     /**
-     * Habilidad de token que exige cada permiso en el ciclo actual (docs/API.md §6).
+     * Habilidad de token que exige cada permiso en el ciclo actual (docs/API.md §6). Las lecturas de la
+     * captura (catálogos, su mesa, tarjetas, parejas de su mesa) piden registro:leer.
+     *
+     * Ojo con configuracion.ver: el capturador lo tiene "solo para lo que necesita la captura". Un
+     * endpoint que exponga más configuración (rubros, premios) debe negarle el acceso en su Policy.
      *
      * @var array<string, string>
      */
     private const HABILIDADES = [
+        'configuracion.ver' => 'registro:leer',
         'inscripciones.ver' => 'registro:leer',
         'inscripciones.crear' => 'registro:escribir',
         'inscripciones.editar' => 'registro:escribir',

@@ -17,7 +17,7 @@ use RuntimeException;
  *
  *     | Módulo | ADT | ENC | ORG | AUD | JUR | MC | CAP | COB |
  *     |---|---|---|---|---|---|---|---|---|
- *     | M01 Configuración | V,E | V,E (con motivo) | V | — | — | — | — | — |
+ *     | M03 Inscripciones | C (importar CSV) | V,E,A | V | V (filtros, imprime) | — | — | V,C,E (su mesa) | V (datos) |
  *
  * Cada celda: letras de la leyenda (V, C, E, A, S) separadas por coma, o "—" (sin acceso), con una
  * nota opcional entre paréntesis al final, que se ignora.

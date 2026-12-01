@@ -9,18 +9,31 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * El middleware "permiso" exige las dos capas: el permiso del rol en la tabla central y la
- * habilidad del token para ese permiso en el ciclo actual. Aún no hay endpoints de dominio:
- * las rutas se registran solo para esta prueba.
+ * habilidad del token para ese permiso en el ciclo actual. Aún no hay endpoints de dominio: las
+ * rutas se registran solo para esta prueba, con el permiso que declarará cada endpoint de
+ * docs/API.md §3.
  */
 
 beforeEach(function () {
     Route::middleware('auth:sanctum')->prefix('api/v1/prueba-permiso')->group(function () {
-        Route::post('inscripciones', fn () => response()->noContent())
-            ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear));
-        Route::get('inscripciones', fn () => response()->noContent())
-            ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Ver));
-        Route::get('configuracion', fn () => response()->noContent())
+        // Lecturas de la captura (registro:leer).
+        Route::get('catalogos/estilos', fn () => response()->noContent())
             ->middleware(ExigirPermiso::para(Modulo::Configuracion, Accion::Ver));
+        Route::get('mesa', fn () => response()->noContent())
+            ->middleware(ExigirPermiso::para(Modulo::Configuracion, Accion::Ver));
+        Route::get('tarjetas/{numero}', fn () => response()->noContent())
+            ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Ver));
+        Route::get('parejas', fn () => response()->noContent())
+            ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Ver));
+
+        // Escritura de la captura (registro:escribir).
+        Route::post('parejas', fn () => response()->noContent())
+            ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear));
+
+        // Permiso que la tabla concede al ADT, pero sin habilidad de token en este ciclo.
+        Route::post('usuarios', fn () => response()->noContent())
+            ->middleware(ExigirPermiso::para(Modulo::Usuarios, Accion::Crear));
+
         Route::get('mal-declarada', fn () => response()->noContent())
             ->middleware('permiso:inscripciones.borrar');
     });
@@ -30,10 +43,52 @@ beforeEach(function () {
         ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear));
 });
 
-it('deja pasar al capturador, que tiene el permiso y la habilidad registro:escribir', function () {
+dataset('lecturas de la captura', [
+    'catálogo de estilos (configuracion.ver)' => ['/api/v1/prueba-permiso/catalogos/estilos'],
+    'su mesa (configuracion.ver)' => ['/api/v1/prueba-permiso/mesa'],
+    'una tarjeta (inscripciones.ver)' => ['/api/v1/prueba-permiso/tarjetas/12'],
+    'parejas de su mesa (inscripciones.ver)' => ['/api/v1/prueba-permiso/parejas'],
+]);
+
+it('deja al capturador leer catálogos, su mesa, tarjetas y parejas con registro:leer', function (string $ruta) {
     $token = tokenDe(usuarioConRol(Rol::Capturador));
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/inscripciones');
+    $response = $this->withToken($token)->getJson($ruta);
+
+    $response->assertNoContent();
+})->with('lecturas de la captura');
+
+it('responde 403 al capturador en las lecturas si su token no trae registro:leer', function (string $ruta) {
+    $token = tokenDe(usuarioConRol(Rol::Capturador), habilidades: ['registro:escribir']);
+
+    $response = $this->withToken($token)->getJson($ruta);
+
+    $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
+})->with('lecturas de la captura');
+
+it('responde 403 a ENC, ORG, AUD y COB en las lecturas de la captura en este ciclo', function (Rol $rol, string $ruta) {
+    $token = tokenDe(usuarioConRol($rol));
+
+    $response = $this->withToken($token)->getJson($ruta);
+
+    $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
+})->with(rolesComoDataset([Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador]))
+    ->with('lecturas de la captura');
+
+it('niega a ENC, ORG, AUD y COB por la habilidad del token aunque la tabla les dé V en inscripciones', function (Rol $rol) {
+    $usuario = usuarioConRol($rol);
+    $token = tokenDe($usuario);
+
+    $response = $this->withToken($token)->getJson('/api/v1/prueba-permiso/parejas');
+
+    expect(Gate::forUser($usuario)->allows('inscripciones.ver'))->toBeTrue('La tabla sí les da V en M03');
+    $response->assertForbidden();
+})->with(rolesComoDataset([Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador]));
+
+it('deja registrar parejas al capturador, que tiene el permiso y la habilidad registro:escribir', function () {
+    $token = tokenDe(usuarioConRol(Rol::Capturador));
+
+    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/parejas');
 
     $response->assertNoContent();
 });
@@ -41,25 +96,15 @@ it('deja pasar al capturador, que tiene el permiso y la habilidad registro:escri
 it('responde 403 a los roles que la tabla no deja capturar inscripciones', function (Rol $rol) {
     $token = tokenDe(usuarioConRol($rol));
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/inscripciones');
+    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/parejas');
 
     $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
 })->with(rolesComoDataset(array_values(array_filter(Rol::cases(), fn (Rol $rol) => $rol !== Rol::Capturador))));
 
-it('responde 403 a ENC, ORG, AUD y COB al ver inscripciones porque su token no trae habilidades', function (Rol $rol) {
-    $usuario = usuarioConRol($rol);
-    $token = tokenDe($usuario);
-
-    $response = $this->withToken($token)->getJson('/api/v1/prueba-permiso/inscripciones');
-
-    expect(Gate::forUser($usuario)->allows('inscripciones.ver'))->toBeTrue('La tabla sí les da V en M03');
-    $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
-})->with(rolesComoDataset([Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador]));
-
-it('responde 403 al capturador si su token no trae la habilidad', function () {
+it('responde 403 al capturador si su token no trae registro:escribir', function () {
     $token = tokenDe(usuarioConRol(Rol::Capturador), habilidades: ['registro:leer']);
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/inscripciones');
+    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/parejas');
 
     $response->assertForbidden();
 });
@@ -67,18 +112,18 @@ it('responde 403 al capturador si su token no trae la habilidad', function () {
 it('responde 403 al capturador con un token comodín «*», que no concede ninguna habilidad', function () {
     $token = tokenDe(usuarioConRol(Rol::Capturador), habilidades: ['*']);
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/inscripciones');
+    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/parejas');
 
     $response->assertForbidden();
 });
 
 it('responde 403 en un permiso sin habilidad de token en este ciclo, aunque la tabla lo conceda', function () {
     $administrador = usuarioConRol(Rol::AdministradorTecnico);
-    $token = tokenDe($administrador, habilidades: ['*']);
+    $token = tokenDe($administrador, habilidades: ['registro:leer', 'registro:escribir']);
 
-    $response = $this->withToken($token)->getJson('/api/v1/prueba-permiso/configuracion');
+    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/usuarios');
 
-    expect(Gate::forUser($administrador)->allows('configuracion.ver'))->toBeTrue();
+    expect(Gate::forUser($administrador)->allows('usuarios.crear'))->toBeTrue();
     $response->assertForbidden();
 });
 
