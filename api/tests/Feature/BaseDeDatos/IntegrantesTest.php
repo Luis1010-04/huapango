@@ -25,9 +25,12 @@ it('acepta las edades límite', function (int $edad) {
     'ciento veinte' => [120],
 ]);
 
-it('rechaza una tercera posición en la pareja', function () {
-    esperarRechazo('integrantes_posicion_check', fn () => Integrante::factory()->create(['posicion' => 3]));
-});
+it('rechaza una posición distinta de 1 y 2', function (int $posicion) {
+    esperarRechazo('integrantes_posicion_check', fn () => Integrante::factory()->create(['posicion' => $posicion]));
+})->with([
+    'tercera' => [3],
+    'cero' => [0],
+]);
 
 it('rechaza dos integrantes en la misma posición de una pareja', function () {
     $pareja = Pareja::factory()->create();
@@ -66,6 +69,18 @@ it('acepta una categoría por edad del concurso de la pareja', function () {
     expect($integrante->fresh()?->concurso_id)->toBe($pareja->concurso_id);
 });
 
-it('rechaza nombres o apellido paterno vacíos', function () {
-    esperarRechazo('integrantes_nombre_check', fn () => Integrante::factory()->create(['nombres' => '   ']));
+it('rechaza nombres o apellido paterno en blanco', function (string $campo, string $valor) {
+    esperarRechazo('integrantes_nombre_check', fn () => Integrante::factory()->create([$campo => $valor]));
+})->with([
+    'nombres con espacios' => ['nombres', '   '],
+    'nombres con tabulador' => ['nombres', "\t"],
+    'apellido paterno vacío' => ['apellido_paterno', ''],
+    'apellido paterno con espacios' => ['apellido_paterno', '   '],
+    'apellido paterno con NBSP' => ['apellido_paterno', "\u{00A0}"],
+]);
+
+it('acepta un integrante sin apellido materno', function () {
+    $integrante = Integrante::factory()->create(['apellido_materno' => null]);
+
+    expect($integrante->fresh()?->apellido_materno)->toBeNull();
 });

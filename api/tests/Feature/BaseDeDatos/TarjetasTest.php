@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EstadoPareja;
+use App\Models\Mesa;
 use App\Models\Pareja;
 use App\Models\Tarjeta;
 
@@ -53,6 +54,29 @@ it('rechaza una tarjeta de otro concurso', function () {
     $ajena = Tarjeta::factory()->create();
 
     esperarRechazo('parejas_concurso_id_tarjeta_id_foreign', fn () => $pareja->update(['tarjeta_id' => $ajena->id]));
+});
+
+it('rechaza reactivar una pareja si su tarjeta ya la tiene otra pareja activa', function () {
+    $tarjeta = Tarjeta::factory()->create();
+    $baja = Pareja::factory()->conTarjeta($tarjeta)->inactiva()->create();
+    Pareja::factory()->conTarjeta($tarjeta)->create();
+
+    esperarRechazo('parejas_tarjeta_activa_unique', fn () => $baja->update(['estado' => EstadoPareja::Activa]));
+
+    expect($baja->fresh()?->estado)->toBe(EstadoPareja::Inactiva);
+});
+
+it('rechaza un número de tarjeta menor que 1', function (int $numero) {
+    esperarRechazo('tarjetas_numero_check', fn () => Tarjeta::factory()->create(['numero' => $numero]));
+})->with([
+    'cero' => [0],
+    'negativo' => [-1],
+]);
+
+it('rechaza una tarjeta asignada a una mesa de otro concurso', function () {
+    $mesaAjena = Mesa::factory()->create();
+
+    esperarRechazo('tarjetas_concurso_id_mesa_id_foreign', fn () => Tarjeta::factory()->create(['mesa_id' => $mesaAjena->id]));
 });
 
 it('rechaza dos tarjetas con el mismo número en un concurso', function () {

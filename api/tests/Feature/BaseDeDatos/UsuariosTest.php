@@ -49,6 +49,23 @@ it('rechaza un rol que no existe', function () {
     ]));
 });
 
-it('rechaza un nombre de usuario con mayúsculas', function () {
-    esperarRechazo('users_username_check', fn () => User::factory()->create(['username' => 'Capturador1']));
+it('rechaza un nombre de usuario con mayúsculas o en blanco', function (string $username) {
+    esperarRechazo('users_username_check', fn () => User::factory()->create(['username' => $username]));
+})->with([
+    'mayúsculas' => ['Capturador1'],
+    'vacío' => [''],
+    'espacios' => ['   '],
+    'tabulador' => ["\t"],
+]);
+
+it('rechaza un estado que no existe', function () {
+    $usuario = User::factory()->create();
+
+    esperarRechazo('users_estado_check', fn () => DB::table('users')->where('id', $usuario->id)->update(['estado' => 'borrado']));
+});
+
+it('rechaza intentos fallidos negativos', function () {
+    $usuario = User::factory()->create();
+
+    esperarRechazo('users_intentos_fallidos_check', fn () => DB::table('users')->where('id', $usuario->id)->update(['intentos_fallidos' => -1]));
 });

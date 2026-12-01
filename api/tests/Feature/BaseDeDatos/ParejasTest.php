@@ -6,7 +6,9 @@ use App\Enums\OrigenCategoria;
 use App\Enums\OrigenRegistro;
 use App\Models\Categoria;
 use App\Models\Estilo;
+use App\Models\Mesa;
 use App\Models\Pareja;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /*
@@ -72,15 +74,65 @@ it('acepta la misma clave de idempotencia en otro capturador', function () {
     expect(Pareja::query()->where('idempotency_key', $clave)->count())->toBe(2);
 });
 
-it('rechaza una pareja inactiva sin motivo', function () {
-    esperarRechazo('parejas_inactiva_con_motivo_check', fn () => Pareja::factory()->inactiva()->create([
-        'motivo_inactivacion' => null,
-    ]));
-});
+it('rechaza una pareja inactiva sin fecha, usuario o motivo', function (array $faltante) {
+    esperarRechazo('parejas_inactiva_con_motivo_check', fn () => Pareja::factory()->inactiva()->create($faltante));
+})->with([
+    'sin fecha' => [['inactivada_at' => null]],
+    'sin usuario' => [['inactivada_por' => null]],
+    'motivo nulo' => [['motivo_inactivacion' => null]],
+    'motivo en blanco' => [['motivo_inactivacion' => '   ']],
+    'motivo solo tabulador' => [['motivo_inactivacion' => "\t"]],
+]);
 
-it('rechaza una pareja registrada sin tarjeta', function () {
-    esperarRechazo('parejas_registro_completo_check', fn () => Pareja::factory()->create(['tarjeta_id' => null]));
-});
+/*
+ * Desde "registrada", cada una de las 6 columnas es obligatoria. Las de categoría se prueban con
+ * origen "capturador" para que no las rechace antes parejas_categoria_sistema_check.
+ */
+it('rechaza una pareja registrada a la que le falta un dato del registro', function (array $faltante) {
+    $pareja = Pareja::factory()->create();
+
+    esperarRechazo('parejas_registro_completo_check', fn () => DB::table('parejas')->where('id', $pareja->id)->update($faltante));
+})->with([
+    'tarjeta' => [['tarjeta_id' => null]],
+    'folio' => [['folio' => null]],
+    'mesa' => [['mesa_id' => null]],
+    'categoría vigente' => [['categoria_id' => null, 'categoria_origen' => 'capturador', 'categoria_observacion' => 'Sin categoría']],
+    'categoría calculada' => [['categoria_calculada_id' => null, 'categoria_origen' => 'capturador', 'categoria_observacion' => 'Sin categoría']],
+    'capturador' => [['registrada_por' => null]],
+]);
+
+it('rechaza un valor fuera de catálogo', function (string $columna, string $restriccion) {
+    $pareja = Pareja::factory()->create();
+
+    esperarRechazo($restriccion, fn () => DB::table('parejas')->where('id', $pareja->id)->update([$columna => 'otro']));
+})->with([
+    'estado' => ['estado', 'parejas_estado_check'],
+    'estado de inscripción' => ['estado_inscripcion', 'parejas_estado_inscripcion_check'],
+    'origen del registro' => ['origen_registro', 'parejas_origen_registro_check'],
+    'origen de la categoría' => ['categoria_origen', 'parejas_categoria_origen_check'],
+]);
+
+it('rechaza un promedio o una diferencia de edad negativos', function (array $edades) {
+    esperarRechazo('parejas_edades_check', fn () => Pareja::factory()->create($edades));
+})->with([
+    'promedio' => [['promedio_edad' => '-1.00']],
+    'diferencia' => [['diferencia_edad' => -1]],
+]);
+
+it('rechaza una categoría o una mesa de otro concurso', function (string $columna, string $restriccion) {
+    $pareja = Pareja::factory()->create();
+    $ajena = $columna === 'mesa_id' ? Mesa::factory()->create() : Categoria::factory()->create();
+    $cambios = [$columna => $ajena->id];
+    if ($columna !== 'mesa_id') {
+        $cambios += ['categoria_origen' => OrigenCategoria::Capturador->value, 'categoria_observacion' => 'Cambio de prueba'];
+    }
+
+    esperarRechazo($restriccion, fn () => DB::table('parejas')->where('id', $pareja->id)->update($cambios));
+})->with([
+    'categoría vigente' => ['categoria_id', 'parejas_concurso_id_categoria_id_foreign'],
+    'categoría calculada' => ['categoria_calculada_id', 'parejas_concurso_id_categoria_calculada_id_foreign'],
+    'mesa' => ['mesa_id', 'parejas_concurso_id_mesa_id_foreign'],
+]);
 
 it('acepta una pareja pre-registrada sin tarjeta, folio, mesa ni categoría', function () {
     $pareja = Pareja::factory()->create([

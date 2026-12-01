@@ -19,9 +19,12 @@ it('rechaza una mesa cuyo rango de tarjetas se traslapa con otra del concurso', 
     ]));
 });
 
-it('rechaza un rango de tarjetas invertido', function () {
-    esperarRechazo('mesas_rango_check', fn () => Mesa::factory()->create(['tarjeta_desde' => 500, 'tarjeta_hasta' => 251]));
-});
+it('rechaza un rango de tarjetas invertido o que empieza antes del 1', function (int $desde, int $hasta) {
+    esperarRechazo('mesas_rango_check', fn () => Mesa::factory()->create(['tarjeta_desde' => $desde, 'tarjeta_hasta' => $hasta]));
+})->with([
+    'invertido' => [500, 251],
+    'desde cero' => [0, 250],
+]);
 
 it('rechaza una mesa cuyo rango invade la reserva central', function (int $desde, int $hasta) {
     $concurso = Concurso::factory()->conReserva(751, 800)->create();

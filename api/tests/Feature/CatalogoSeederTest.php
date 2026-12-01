@@ -55,6 +55,47 @@ it('crea las tarjetas 1 a 800: cada una en el rango de su mesa y la reserva 751�
         ->toBe(['total_tarjetas' => 800, 'reserva_desde' => 751, 'reserva_hasta' => 800]);
 });
 
+it('cubre las edades sin huecos: cada edad cae en una sola categoría', function (int $edad, ?string $categoria) {
+    $this->seed(CatalogoSeeder::class);
+
+    $categorias = Categoria::query()
+        ->whereRaw("int4range(edad_min, edad_max, '[]') @> ?::integer", [$edad])
+        ->pluck('clave')
+        ->all();
+
+    expect($categorias)->toBe($categoria === null ? [] : [$categoria]);
+})->with([
+    '5 (sin categoría)' => [5, null],
+    '6' => [6, 'infantil'],
+    '12' => [12, 'infantil'],
+    '13' => [13, 'juvenil'],
+    '17' => [17, 'juvenil'],
+    '18' => [18, 'adulto'],
+    '120' => [120, 'adulto'],
+]);
+
+it('reparte los números de los bordes en la mesa o reserva que les toca', function (int $numero, ?string $mesa) {
+    $this->seed(CatalogoSeeder::class);
+
+    $tarjeta = Tarjeta::query()->with('mesa')->where('numero', $numero)->sole();
+
+    expect($tarjeta->mesa?->nombre)->toBe($mesa);
+})->with([
+    '250' => [250, 'Mesa Infantil'],
+    '251' => [251, 'Mesa Juvenil'],
+    '500' => [500, 'Mesa Juvenil'],
+    '501' => [501, 'Mesa Adulto'],
+    '750' => [750, 'Mesa Adulto'],
+    '751 (reserva)' => [751, null],
+    '800 (reserva)' => [800, null],
+]);
+
+it('no crea números después del 800', function () {
+    $this->seed(CatalogoSeeder::class);
+
+    expect(Tarjeta::query()->where('numero', 801)->exists())->toBeFalse();
+});
+
 it('es idempotente: correrlo dos veces no duplica nada ni avisa de inconsistencias', function () {
     $this->seed(CatalogoSeeder::class);
 
