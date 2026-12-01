@@ -11,6 +11,10 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <!-- Procesos PHP en paralelo contra PostgreSQL (folio sin duplicados). Corre también en CI. -->
+        <testsuite name="Concurrencia">
+            <directory>tests/Concurrencia</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

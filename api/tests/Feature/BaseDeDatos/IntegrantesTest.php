@@ -1,0 +1,42 @@
+<?php
+
+use App\Models\Integrante;
+use App\Models\Pareja;
+
+/*
+ * Edad entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías) y posiciones 1 y 2.
+ */
+
+it('rechaza una edad fuera de 0 a 120', function (int $edad) {
+    esperarRechazo('integrantes_edad_check', fn () => Integrante::factory()->create(['edad' => $edad]));
+})->with([
+    'negativa' => [-1],
+    'mayor que 120' => [121],
+]);
+
+it('acepta las edades límite', function (int $edad) {
+    $integrante = Integrante::factory()->create(['edad' => $edad]);
+
+    expect($integrante->fresh()?->edad)->toBe($edad);
+})->with([
+    'cero' => [0],
+    'ciento veinte' => [120],
+]);
+
+it('rechaza una tercera posición en la pareja', function () {
+    esperarRechazo('integrantes_posicion_check', fn () => Integrante::factory()->create(['posicion' => 3]));
+});
+
+it('rechaza dos integrantes en la misma posición de una pareja', function () {
+    $pareja = Pareja::factory()->create();
+    Integrante::factory()->create(['pareja_id' => $pareja->id, 'posicion' => 1]);
+
+    esperarRechazo('integrantes_pareja_id_posicion_unique', fn () => Integrante::factory()->create([
+        'pareja_id' => $pareja->id,
+        'posicion' => 1,
+    ]));
+});
+
+it('rechaza nombres o apellido paterno vacíos', function () {
+    esperarRechazo('integrantes_nombre_check', fn () => Integrante::factory()->create(['nombres' => '   ']));
+});
