@@ -48,5 +48,5 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ### Security
 
 - Los tokens de Sanctum caducan a las 12 horas; un valor vacío o 0 también usa 720 minutos.
-- Sanctum autentica solo por token Bearer: sin dominios *stateful* ni guard de sesión, y sin el middleware
-  de cookies y CSRF de SPA.
+- Sanctum autentica solo por token Bearer: sin dominios *stateful* ni guard de sesión, sin el middleware
+  de cookies y CSRF de SPA, y sin la ruta `/sanctum/csrf-cookie` (404).

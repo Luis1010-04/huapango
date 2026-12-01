@@ -51,3 +51,9 @@ it('rechaza con 401 a un usuario con sesión web pero sin token', function () {
 
     $response->assertUnauthorized();
 });
+
+it('responde 404 en /sanctum/csrf-cookie porque no hay SPA con cookies', function () {
+    $response = $this->get('/sanctum/csrf-cookie');
+
+    $response->assertNotFound();
+});
