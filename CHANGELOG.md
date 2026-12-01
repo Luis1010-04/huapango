@@ -103,6 +103,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `API.md` v0.3: detalle del acceso, tabla de códigos de error, autorización en dos capas y explícito que
   ENC, ORG, AUD y COB reciben 403 en registro en este ciclo porque su token no trae habilidades. Cada
   endpoint de catálogos y parejas indica el permiso que declara.
+- SRS v1.3, con una sección "Historial de cambios" que resume esta versión (rangos de tarjetas y reserva,
+  baja sin reasignación automática, matriz del capturador y "enlace" de la pantalla pública). `API.md` y
+  `DATABASE.md` lo citan como v1.3.
 - SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
   edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
 - El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7; y en

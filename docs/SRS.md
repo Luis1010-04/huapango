@@ -1,6 +1,6 @@
 # SRS — Sistema de Gestión de Concursos de Huapango
 
-**Especificación de Requerimientos de Software · Versión 1.2 (borrador para revisión)**
+**Especificación de Requerimientos de Software · Versión 1.3 (borrador para revisión)**
 Primer caso de uso: XLII Concurso Nacional de Huapango Profesional, Nicolás Flores, Hidalgo, 5 y 6 de febrero de 2027.
 Autor del producto: Luis (administrador técnico). Fecha: 28-nov-2026.
 
@@ -361,3 +361,8 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 16. Distancia mínima entre números de tarjeta en un bloque (por defecto: no consecutivos) y máximo de parejas por grupo (por defecto: 1).
 17. Municipio y grupo: **decidido** texto libre normalizado (sin catálogo). Revisar si los errores de escritura afectan el reparto de bloques por grupo.
 18. ¿Se permite una excepción de ENC por falla técnica de una hoja?
+
+---
+
+## Historial de cambios
+- **1.3** · 1-dic-2026 · Rangos de tarjetas por mesa (Infantil 1–250, Juvenil 251–500, Adulto 501–750) y reserva central 751–800 solo para ENC (RF-INS-14, pendiente 7); al darse de baja una pareja su número queda libre, sin reasignación automática (RF-INS-14, RN-03); matriz del capturador: M01 `V` (solo lo que necesita la captura) y M03 `V,C,E` (su mesa) (§7); "enlace" de la pantalla pública en lugar de "token" (§3, RF-PUB-01, §7).
