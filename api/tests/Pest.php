@@ -28,8 +28,10 @@ pest()->extend(TestCase::class)
  * y la deja como estaba al terminar. Laravel lee primero $_SERVER, luego $_ENV y getenv()
  * (ver phpunit.xml), así que se fijan los tres.
  *
- * Sirve para leer un archivo de config/ con otro valor, o para reiniciar la aplicación
- * ($this->refreshApplication()) cuando la variable decide algo al arrancar, como las rutas.
+ * Sirve para leer un archivo de config/ con otro valor: require config_path('...') dentro de
+ * $callback. NO la combines con $this->refreshApplication(): al reiniciar, Dotenv vuelve a
+ * cargar .env y reescribe las variables que él mismo cargó, así que el valor fijado aquí se
+ * pierde si .env trae la variable (ver tests/Feature/SwaggerTest.php).
  *
  * @template TResultado
  *
