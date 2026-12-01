@@ -131,6 +131,6 @@ docker compose exec app php artisan boost:update
 Cita el requisito (`RF-INS-06`), el criterio de aceptación (`CA-02`) y el documento. Ejemplo: "Implementa la regla de categoría de `RF-INS-06` en `api/app/Domain/Inscripcion`, con pruebas de `CA-02`. No toques la base de datos."
 
 ## 15. Guías adicionales
-[`.ai/guidelines/docker.md`](.ai/guidelines/docker.md) · [`.ai/guidelines/postgres.md`](.ai/guidelines/postgres.md) · [`.ai/guidelines/api-seguridad.md`](.ai/guidelines/api-seguridad.md).
+[`.ai/guidelines/docker.md`](.ai/guidelines/docker.md) · [`.ai/guidelines/postgres.md`](.ai/guidelines/postgres.md) · [`.ai/guidelines/api-seguridad.md`](.ai/guidelines/api-seguridad.md) · [`.ai/guidelines/herramientas-mcp.md`](.ai/guidelines/herramientas-mcp.md).
 
-Viven en la raíz; el contenedor `dev` las monta en `/var/www/html/.ai/guidelines`, donde Laravel Boost las busca. Al cambiarlas, regenera `api/CLAUDE.md` con `docker compose exec app php artisan boost:update`. Además, consulta el MCP de Boost (`laravel-boost`, definido en `.mcp.json`) para la documentación de la versión instalada; requiere el perfil `dev` levantado.
+Viven en la raíz; el contenedor `dev` las monta en `/var/www/html/.ai/guidelines`, donde Laravel Boost las busca. Al cambiarlas, regenera `api/CLAUDE.md` con `docker compose exec app php artisan boost:update`. Además, consulta el MCP de Boost (`laravel-boost`, definido en `.mcp.json`) para la documentación de la versión instalada; requiere el perfil `dev` levantado. Cómo usar cada herramienta del MCP: [`herramientas-mcp.md`](.ai/guidelines/herramientas-mcp.md).
