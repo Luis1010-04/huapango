@@ -19,5 +19,13 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Pruebas con Pest contra PostgreSQL real, Pint y Larastan (nivel 8).
 - Laravel Boost para Claude Code con servidor MCP vía Docker.
 - Makefile con objetivos para el ciclo de vida, calidad, respaldos y limpieza.
-- Workflow de CI para el API con filtros por ruta: lint, análisis, pruebas (PHP 8.3 y 8.4), auditoría y
+- Workflow de CI para el API con filtros por ruta: lint, análisis, pruebas con PostgreSQL 17, auditoría y
   construcción de imágenes.
+- Documentación inicial: `AGENTS.md`, `CONTRIBUTING.md`, plantilla de PR, guías de `.ai/guidelines/`
+  (Docker, PostgreSQL, API y seguridad) y, en `docs/`, SRS, glosario, requerimientos, diseño, arquitectura
+  (histórica), `DATABASE.md`, `API.md`, `ENTORNO.md`, ADR-0001 y la carpeta de la convocatoria.
+- Decisiones registradas en el ADR-0001: PHP 8.4 como única versión soportada, Pest 4, tokens de Sanctum con
+  caducidad de 12 horas, sin sesiones ni cookies de SPA, Swagger UI apagado en el perfil `evento`, mensajes de
+  validación en `es_MX` con `application/problem+json`, cambios de esquema en la migración original hasta el
+  primer despliegue, licencia propietaria y WSL2 como entorno recomendado en Windows. Las que requieren
+  código quedan marcadas como pendientes de implementar.

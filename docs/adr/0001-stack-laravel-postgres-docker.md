@@ -12,7 +12,7 @@ El código vive en un monorepo: el API en `api/` y el frontend en `web/` (pendie
 ## Decisión
 | Tema | Decisión |
 |---|---|
-| Framework | **Laravel 13** sobre **PHP 8.4**, la única versión soportada: el sistema corre en nuestro contenedor (imagen `php:8.4-fpm-alpine`), así que no se mantiene compatibilidad con 8.3. Laravel 13 tiene soporte de correcciones hasta Q3 2027 y de seguridad hasta Q1 2028. |
+| Framework | **Laravel 13** sobre **PHP 8.4**, la única versión soportada: el sistema corre en nuestro contenedor (imagen `php:8.4-fpm-alpine`), así que no se mantiene compatibilidad con versiones anteriores. Laravel 13 tiene soporte de correcciones hasta Q3 2027 y de seguridad hasta Q1 2028. |
 | Base de datos | **PostgreSQL 17** (versión fija, última menor al crear el entorno). Soportada hasta noviembre de 2029. |
 | Empaquetado | **Docker Compose** (`docker-compose.yml` en la raíz), con perfiles `dev` y `evento`, y un `Makefile` para todo el ciclo de vida. Funciona en Windows (Docker Desktop + WSL2) y en Linux. |
 | Servicios | `db` (PostgreSQL), `app` / `app-evento` (PHP-FPM; uno por perfil) y `proxy` (Nginx). El nombre `web` queda para el frontend. Sin Redis en el ciclo 1. |
@@ -35,7 +35,6 @@ El código vive en un monorepo: el API en `api/` y el frontend en `web/` (pendie
 - **Spatie permission**: los ocho roles son fijos y los permisos están en el SRS. Un enum con policies es más simple y más fácil de auditar.
 - **Browsershot / Chromium para PDF**: mejor fidelidad, pero pesa mucho en Docker y complica el modo sin internet. Las hojas de confirmación son formularios sencillos; dompdf alcanza.
 - **SQLite**: sin concurrencia real para varias mesas ni restricciones avanzadas. Se descarta.
-- **Matriz PHP 8.3 / 8.4**: no aporta, porque el sistema solo corre en nuestra imagen. Se soporta únicamente 8.4.
 - **Sesiones y cookies de SPA de Sanctum**: no hacen falta; cada dispositivo usa su propio token.
 
 ## Consecuencias
@@ -51,7 +50,7 @@ El código vive en un monorepo: el API en `api/` y el frontend en `web/` (pendie
 1. Caducidad de 12 horas de los tokens (`expiration` de Sanctum).
 2. Swagger UI apagado en el perfil `evento`.
 3. Mensajes de validación en `es_MX` con respuestas `application/problem+json`.
-4. Quitar PHP 8.3 de la configuración que aún lo declara (requisito de Composer y matriz de CI).
+4. Alinear con PHP 8.4 la versión que declaran Composer y la CI.
 
 ## Qué se conserva de la arquitectura anterior
 Las reglas de negocio, el borrado lógico, la bitácora, los respaldos, la impresión de hojas, el trabajo sin red en las tabletas (cola local con folio idempotente) y el tiempo real. **Tiempo real** (pantallas de jurado, maestro y pública) se resolverá en ciclos posteriores, con Laravel Reverb o consulta periódica; no se decide ahora.
