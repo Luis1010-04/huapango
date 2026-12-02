@@ -29,6 +29,19 @@ it('rechaza con 401 un token a las 12 h 01 min de emitido', function () {
     $response->assertUnauthorized();
 });
 
+it('caduca el token justo a las 12 horas: sirve un segundo antes y no un segundo después', function (string $ahora, int $estado) {
+    $this->travelTo('2027-02-05 10:00:00');
+    $token = tokenDe(User::factory()->create());
+    $this->travelTo($ahora);
+
+    $response = $this->withToken($token)->getJson('/api/v1/prueba-token');
+
+    $response->assertStatus($estado);
+})->with([
+    '11 h 59 min 59 s' => ['2027-02-05 21:59:59', 204],
+    '12 h 00 min 01 s' => ['2027-02-05 22:00:01', 401],
+]);
+
 /*
  * Habilidades del token por Bearer (ValidarTokenDeAcceso): un token con alguna habilidad que su rol no
  * tiene recibe 401 aquí, antes de llegar a la tabla de permisos. NO las juntes con las pruebas de la

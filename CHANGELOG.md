@@ -81,6 +81,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   lecturas de M03 y a JUR, MC, ORG, AUD, COB y ENC el alta de parejas (`403 sin_permiso` en
   `application/problem+json`). Prueba unitaria: cada habilidad de un rol la exige un permiso que ese rol
   tiene en la tabla.
+- Pruebas de la caducidad del token en el borde (sirve a las 11 h 59 min 59 s, 401 a las 12 h 00 min 01 s) y
+  del desbloqueo de punta a punta (bloqueo, `usuarios:desbloquear` y login 200 antes de los 15 minutos).
 - Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
 - Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP,
   dispositivo y origen (`despues.origen`: `api` o `consola`, sin cambiar el esquema).

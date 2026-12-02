@@ -144,3 +144,19 @@ it('lee LOGIN_MAX_INTENTOS y LOGIN_BLOQUEO_MINUTOS, con 5 y 15 si están vacías
     'en cero' => ['0', 5, 15],
     'sin definir' => [null, 5, 15],
 ]);
+
+it('devuelve el acceso de punta a punta: bloqueo, usuarios:desbloquear y login 200 antes de los 15 minutos', function () {
+    usuarioConRol(Rol::EncargadoEvento, ['username' => 'encargado']);
+    fallarLogin('cap-adulto', 4);
+    intentarLogin('cap-adulto', PIN_INCORRECTO)->assertTooManyRequests();
+    intentarLogin('cap-adulto', PIN_CORRECTO)->assertTooManyRequests();
+
+    $this->artisan('usuarios:desbloquear', ['username' => 'cap-adulto', '--quien' => 'encargado', '--motivo' => 'Confirmó su identidad'])
+        ->assertSuccessful();
+    $response = intentarLogin('cap-adulto', PIN_CORRECTO);
+
+    $response->assertOk()->assertJsonPath('data.usuario.username', 'cap-adulto');
+    expect($this->usuario->refresh())
+        ->intentos_fallidos->toBe(0)
+        ->bloqueado_hasta->toBeNull();
+});
