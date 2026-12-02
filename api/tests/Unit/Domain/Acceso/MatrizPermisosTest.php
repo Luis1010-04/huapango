@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Acceso\MatrizPermisos;
+use App\Domain\Acceso\Permiso;
 use App\Enums\Accion;
 use App\Enums\Modulo;
 use App\Enums\Rol;
@@ -123,3 +124,15 @@ test('cada habilidad que reciben los roles la exige algún permiso de la tabla',
 
     expect(MatrizPermisos::habilidadesConocidas())->toContain(...$habilidades);
 });
+
+test('cada habilidad de un rol la exige algún permiso que ese mismo rol tiene en la tabla', function (Rol $rol, string $habilidad) {
+    $habilidadesDeSusPermisos = collect(Permiso::todos())
+        ->filter(fn (Permiso $permiso) => MatrizPermisos::permite($rol, $permiso))
+        ->map(fn (Permiso $permiso) => MatrizPermisos::habilidadDeToken($permiso))
+        ->all();
+
+    expect($habilidadesDeSusPermisos)->toContain($habilidad);
+})->with(fn () => collect(Rol::cases())
+    ->flatMap(fn (Rol $rol) => collect($rol->habilidades())
+        ->mapWithKeys(fn (string $habilidad) => ["{$rol->value}: {$habilidad}" => [$rol, $habilidad]]))
+    ->all());

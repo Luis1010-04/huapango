@@ -74,6 +74,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   toda ruta nueva de `/api/v1`.
 - El capturador lee catálogos, su mesa, tarjetas y las parejas de su mesa con `registro:leer`
   (`configuracion.ver` e `inscripciones.ver`); ENC, ORG, AUD y COB siguen recibiendo 403 en esas lecturas.
+- Pruebas de la capa del Gate: aunque el token traiga la habilidad, la tabla niega a JUR, MC y ADT las
+  lecturas de M03 y a JUR, MC, ORG, AUD, COB y ENC el alta de parejas (`403 sin_permiso` en
+  `application/problem+json`). Prueba unitaria: cada habilidad de un rol la exige un permiso que ese rol
+  tiene en la tabla.
 - Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
 - Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP y
   dispositivo.

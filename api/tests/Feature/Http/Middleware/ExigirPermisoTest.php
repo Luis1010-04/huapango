@@ -129,6 +129,36 @@ it('responde 403 al capturador si su token no trae registro:escribir', function 
     $response->assertForbidden();
 });
 
+dataset('lecturas de M03', [
+    'una tarjeta (inscripciones.ver)' => ['/api/v1/prueba-permiso/tarjetas/12'],
+    'parejas (inscripciones.ver)' => ['/api/v1/prueba-permiso/parejas'],
+]);
+
+// Capa del Gate: el token SÍ trae la habilidad que exige el permiso, y la tabla niega al rol. Por
+// Bearer estos tokens reciben 401 antes de llegar aquí (SanctumTokenTest). Ver autenticadoConHabilidades().
+it('responde 403 en problem+json a JUR, MC y ADT en las lecturas de M03 aunque su token traiga registro:leer', function (Rol $rol, string $ruta) {
+    $usuario = usuarioConRol($rol);
+
+    $response = autenticadoConHabilidades($usuario, ['registro:leer'])->getJson($ruta);
+
+    $response->assertForbidden()
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJson(['codigo' => 'sin_permiso']);
+})->with(rolesComoDataset([Rol::Jurado, Rol::MaestroCeremonia, Rol::AdministradorTecnico]))
+    ->with('lecturas de M03');
+
+it('responde 403 en problem+json a JUR, MC, ORG, AUD, COB y ENC en POST /parejas aunque su token traiga registro:escribir', function (Rol $rol) {
+    $usuario = usuarioConRol($rol);
+
+    $response = autenticadoConHabilidades($usuario, ['registro:escribir'])->postJson('/api/v1/prueba-permiso/parejas');
+
+    $response->assertForbidden()
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJson(['codigo' => 'sin_permiso']);
+})->with(rolesComoDataset([
+    Rol::Jurado, Rol::MaestroCeremonia, Rol::Organizador, Rol::Auditor, Rol::Cobrador, Rol::EncargadoEvento,
+]));
+
 // Capa del middleware: por Bearer, estos tokens ya reciben 401 (SanctumTokenTest). Ver autenticadoConHabilidades().
 it('responde 403 al capturador con un token comodín «*», que no concede ninguna habilidad', function () {
     $capturador = usuarioConRol(Rol::Capturador);
