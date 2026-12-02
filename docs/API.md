@@ -5,7 +5,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
-- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado, de un usuario inactivo o con alguna habilidad que su rol no tiene (por ejemplo, el comodín `*`) recibe `401`. **Sin sesiones ni cookies de SPA.**
+- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado, de un usuario inactivo o con alguna habilidad que su rol no tiene (por ejemplo, el comodín `*`) recibe `401`. Todo `401` lleva `WWW-Authenticate: Bearer`. **Sin sesiones ni cookies de SPA.**
 - CORS cerrado por defecto: solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguno), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin credenciales; se expone `Retry-After`.
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403** (§6).
 - Errores: `application/problem+json` (RFC 9457) con `type` (`about:blank`), `title`, `status`, `detail` y `codigo` (estable, §2); los de validación (`422`) traen además `errores` por campo. Mensajes en español de México. Los mensajes de validación del login ya están en español; la traducción general a `es_MX` está pendiente (hasta entonces, los demás caen al respaldo `en`).
@@ -46,7 +46,7 @@ Otros, poco frecuentes: `peticion_invalida` (400), `contenido_demasiado_grande` 
 
 **`POST /auth/login`** (implementado):
 - Cuerpo: `username` (texto, hasta 50; se compara en minúsculas y sin espacios alrededor), `pin` (**texto** de exactamente 6 dígitos, puede empezar con 0) y `device_name` (de 1 a 100 caracteres: letras sin acentos, números, espacios, punto, guion y guion bajo, `^[A-Za-z0-9 ._-]{1,100}$`). Un error de formato da `422 validacion` y no cuenta como intento fallido.
-- `200`: `{"data": {"token": "12|…", "tipo_token": "Bearer", "usuario": {…}}}`, donde `usuario` es lo mismo que devuelve `/auth/me`. El token solo se ve aquí (la base guarda su hash).
+- `200`: `{"data": {"token": "12|…", "tipo_token": "Bearer", "usuario": {…}}}`, donde `usuario` es lo mismo que devuelve `/auth/me`. El token solo se ve aquí (la base guarda su hash). Todas las respuestas del login (también los errores y el `429`) llevan `Cache-Control: no-store`.
 - **Un token por dispositivo:** el nombre del token es el `device_name`. Entrar de nuevo con el mismo `device_name` revoca el token anterior **de ese usuario** en ese dispositivo; los de sus otros dispositivos, y los de otros usuarios con el mismo nombre de dispositivo, siguen sirviendo.
 - Habilidades del token: las de `Rol::habilidades()` (§6).
 - `401 credenciales_invalidas` ("Usuario o PIN incorrectos."): la **misma respuesta** para usuario inexistente, usuario inactivo y PIN incorrecto, con el mismo tiempo mínimo de respuesta (0.5 s), para no revelar qué usuarios existen.

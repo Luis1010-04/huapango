@@ -163,3 +163,5 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   credenciales y exponiendo `Retry-After`.
 - `device_name` del login solo acepta letras sin acentos, números, espacios, punto, guion y guion bajo (de 1
   a 100): nada de caracteres de control, saltos de línea ni símbolos en la bitácora.
+- Todas las respuestas del login, también los errores y el `429`, llevan `Cache-Control: no-store`
+  (middleware `SinCache`, por fuera de los límites de peticiones). Todo `401` lleva `WWW-Authenticate: Bearer`.

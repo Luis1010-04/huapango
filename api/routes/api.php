@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Acceso\AuthController;
+use App\Http\Middleware\SinCache;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('auth')->name('auth.')->group(function () {
-    // Público, con límite estricto por IP además del bloqueo por usuario.
-    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+    // Público, con límites estrictos (por IP y usuario, y por IP) además del bloqueo por usuario. Su
+    // respuesta trae el token: no se guarda en caché (SinCache va primero para cubrir también el 429).
+    Route::post('login', [AuthController::class, 'login'])->middleware([SinCache::class, 'throttle:login'])->name('login');
 
     // Solo exigen un token válido: sirven a cualquier rol, sin permiso de la tabla.
     Route::middleware('auth:sanctum')->group(function () {

@@ -190,6 +190,24 @@ it('responde 422 si el nombre del dispositivo trae caracteres fuera de letras si
     'emoji' => ['tableta 📱'],
 ]);
 
+it('responde con Cache-Control: no-store en el login, también cuando falla', function (Closure $intentar) {
+    usuarioConRol(Rol::Auditor, ['username' => 'auditor', 'password' => PIN_CORRECTO]);
+
+    $response = $intentar();
+
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
+})->with([
+    '200 sesión iniciada' => [fn () => intentarLogin('auditor', PIN_CORRECTO)->assertOk()],
+    '401 credenciales inválidas' => [fn () => intentarLogin('auditor', PIN_INCORRECTO)->assertUnauthorized()],
+    '422 datos inválidos' => [fn () => intentarLogin('auditor', '123')->assertUnprocessable()],
+    '429 límite de peticiones' => [function () {
+        config(['acceso.login_por_minuto' => 1]);
+        intentarLogin('auditor', PIN_INCORRECTO);
+
+        return intentarLogin('auditor', PIN_INCORRECTO)->assertTooManyRequests();
+    }],
+]);
+
 it('acepta un nombre de dispositivo con letras, números, espacios, punto, guion y guion bajo', function () {
     usuarioConRol(Rol::Auditor, ['username' => 'auditor', 'password' => PIN_CORRECTO]);
 

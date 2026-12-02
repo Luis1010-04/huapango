@@ -94,7 +94,8 @@ use OpenApi\Attributes as OA;
     responses: [
         new OA\Response(
             response: 'NoAutenticado',
-            description: 'Sin token, con un token caducado (12 horas), revocado o de un usuario inactivo.',
+            description: 'Sin token, con un token caducado (12 horas), revocado, de un usuario inactivo o con habilidades que su rol no tiene.',
+            headers: [new OA\Header(header: 'WWW-Authenticate', description: 'Siempre "Bearer".', schema: new OA\Schema(type: 'string', example: 'Bearer'))],
             content: new OA\MediaType(
                 mediaType: 'application/problem+json',
                 schema: new OA\Schema(ref: '#/components/schemas/Problema'),

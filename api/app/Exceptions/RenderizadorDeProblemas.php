@@ -66,10 +66,13 @@ final class RenderizadorDeProblemas
             $cuerpo['depuracion'] = ['excepcion' => $e::class, 'mensaje' => $e->getMessage()];
         }
 
+        // Todo 401 dice cómo autenticarse (RFC 9110 §15.5.2): con un token Bearer.
+        $desafio = $problema->getStatusCode() === 401 ? ['WWW-Authenticate' => 'Bearer'] : [];
+
         return new JsonResponse(
             $cuerpo,
             $problema->getStatusCode(),
-            ['Content-Type' => self::TIPO_DE_CONTENIDO] + $problema->getHeaders(),
+            ['Content-Type' => self::TIPO_DE_CONTENIDO] + $desafio + $problema->getHeaders(),
         );
     }
 

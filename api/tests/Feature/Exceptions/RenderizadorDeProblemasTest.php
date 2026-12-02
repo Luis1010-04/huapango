@@ -36,6 +36,21 @@ it('responde 401 no_autenticado sin token, aunque la petición no pida JSON', fu
     'sin Accept' => [[]],
 ]);
 
+it('agrega WWW-Authenticate: Bearer a todo 401', function (Closure $peticion) {
+    $response = $peticion();
+
+    $response->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
+})->with([
+    'sin token' => [fn () => test()->getJson('/api/v1/prueba-problemas/privada')],
+    'credenciales inválidas en el login' => [fn () => intentarLogin('nadie', PIN_INCORRECTO)],
+]);
+
+it('no agrega WWW-Authenticate a los errores que no son 401', function () {
+    $response = $this->getJson('/api/v1/prueba-problemas/prohibida');
+
+    $response->assertForbidden()->assertHeaderMissing('WWW-Authenticate');
+});
+
 it('responde 403 sin_permiso cuando se niega la autorización', function () {
     $response = $this->getJson('/api/v1/prueba-problemas/prohibida');
 

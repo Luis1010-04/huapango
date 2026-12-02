@@ -42,10 +42,17 @@ final class AuthController extends Controller
         )),
         tags: ['Acceso'],
         responses: [
-            new OA\Response(response: 200, description: 'Sesión iniciada', content: new OA\JsonContent(
-                properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Sesion')],
-            )),
-            new OA\Response(response: 401, description: 'Usuario o PIN incorrectos (también usuario inexistente o inactivo).', content: new OA\MediaType(
+            new OA\Response(
+                response: 200,
+                description: 'Sesión iniciada. Como todas las respuestas del login, con Cache-Control: no-store.',
+                headers: [new OA\Header(header: 'Cache-Control', description: 'no-store: la respuesta trae el token.', schema: new OA\Schema(type: 'string', example: 'no-store, private'))],
+                content: new OA\JsonContent(
+                    properties: [new OA\Property(property: 'data', ref: '#/components/schemas/Sesion')],
+                ),
+            ),
+            new OA\Response(response: 401, description: 'Usuario o PIN incorrectos (también usuario inexistente o inactivo).', headers: [
+                new OA\Header(header: 'WWW-Authenticate', description: 'Siempre "Bearer".', schema: new OA\Schema(type: 'string', example: 'Bearer')),
+            ], content: new OA\MediaType(
                 mediaType: 'application/problem+json',
                 schema: new OA\Schema(ref: '#/components/schemas/Problema'),
                 example: ['type' => 'about:blank', 'title' => 'Credenciales inválidas', 'status' => 401, 'detail' => 'Usuario o PIN incorrectos.', 'codigo' => 'credenciales_invalidas'],
