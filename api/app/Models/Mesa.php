@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Mesa de inscripción (una por categoría). Su rango de tarjetas es configurable: vive aquí.
+ *
+ * @property-read Categoria $categoria categoria_id es NOT NULL
  */
 #[Table('mesas')]
 #[Fillable(['concurso_id', 'categoria_id', 'nombre', 'tarjeta_desde', 'tarjeta_hasta', 'activo'])]

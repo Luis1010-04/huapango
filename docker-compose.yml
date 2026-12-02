@@ -43,6 +43,10 @@ x-app: &app
     default:
       aliases: [php] # el proxy siempre apunta a "php:9000", sea dev o evento
 
+# Proxies de confianza para Laravel: solo la red interna de Docker, donde vive Nginx.
+x-app-env: &app-env
+  TRUSTED_PROXIES: ${DOCKER_SUBNET:-172.30.0.0/24}
+
 services:
   db:
     <<: *hardening
@@ -86,12 +90,15 @@ services:
         APP_GID: ${APP_GID:-1000}
     image: huapango-api:dev
     environment:
-      <<: *db-env
+      <<: [*db-env, *app-env]
     volumes:
       - ./api:/var/www/html
       - composer-cache:/home/app/.composer
       # Guías propias para Laravel Boost: fuente única en la raíz del monorepo.
       - ./.ai/guidelines:/var/www/html/.ai/guidelines:ro
+      # Documentos de la raíz, solo lectura: las pruebas comparan la tabla central de permisos
+      # con la matriz de docs/SRS.md §7 (base_path('../docs') = /var/www/docs, como en CI).
+      - ./docs:/var/www/docs:ro
 
   # API para el evento: imagen inmutable; la configuración llega por variables de entorno.
   app-evento:
@@ -106,7 +113,7 @@ services:
       - path: ./api/.env
         required: true
     environment:
-      <<: *db-env
+      <<: [*db-env, *app-env]
       APP_ENV: production
       APP_DEBUG: "false"
       L5_SWAGGER_GENERATE_ALWAYS: "false"
@@ -153,6 +160,14 @@ services:
   #   restart: unless-stopped
   #   cap_drop: [ALL]
   # (y en proxy.depends_on agregar "web"; ver docker/nginx/default.conf)
+
+# Subred fija para la red del proyecto: Laravel confía en ella como red del proxy
+# (TRUSTED_PROXIES). Cámbiala con DOCKER_SUBNET en .env si choca con la red local del evento.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${DOCKER_SUBNET:-172.30.0.0/24}
 
 volumes:
   db-data:

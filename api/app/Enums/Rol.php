@@ -38,4 +38,18 @@ enum Rol: string
             default => [],
         };
     }
+
+    /**
+     * Si el rol puede autorizar que se quite un bloqueo por intentos fallidos (docs/API.md §3: ADT y
+     * ENC). Hoy solo lo usa el comando usuarios:desbloquear (--quien). La matriz del SRS §7 no tiene
+     * una celda para esto: cuando exista el endpoint de desbloqueo, su permiso irá en la tabla central
+     * (MatrizPermisos) y esta regla se reemplaza por ese permiso.
+     */
+    public function puedeAutorizarDesbloqueos(): bool
+    {
+        return match ($this) {
+            self::AdministradorTecnico, self::EncargadoEvento => true,
+            default => false,
+        };
+    }
 }

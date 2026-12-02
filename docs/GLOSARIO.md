@@ -146,6 +146,6 @@ Versión 1.0 · 28-nov-2026 · Alineado con `SRS.md` v1.2 y la convocatoria del 
 | **Respaldo** | Copia de los datos (disco, USB, impresión) para no perder información. |
 | **UPS** | Batería de respaldo que mantiene encendido el equipo si se va la luz. |
 | **PIN** | Clave corta de acceso de cada usuario. |
-| **Token** | Código del enlace de la pantalla pública, que permite verla sin usuario. |
+| **Enlace de pantalla pública** | Dirección con un código que permite ver la pantalla pública sin usuario. |
 | **Aviso de privacidad** | Texto que informa cómo se tratan los datos personales, importante por participar menores. |
 | **[SUPUESTO] / [PENDIENTE]** | Marcas del SRS: un supuesto aún sin confirmar y una decisión que falta por tomar. |

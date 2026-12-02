@@ -1,6 +1,6 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.3 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
 Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Este documento describe el esquema implementado; las pruebas que lo demuestran están en `api/tests/Feature/BaseDeDatos/`, `api/tests/Feature/CatalogoSeederTest.php` y `api/tests/Concurrencia/`.
 
 ## 1. Convenciones
@@ -70,9 +70,10 @@ Probado sin interbloqueos: el seeder corrió dos veces seguidas mientras 4 proce
 ### users
 `id`, `username` (único, minúsculas), `nombre`, `password` (**hash del PIN**; se llama así por compatibilidad con Laravel, el API lo llama `pin`), `role`, `mesa_id` (nulo), `estado` (`activo`/`inactivo`), `intentos_fallidos`, `bloqueado_hasta`, `ultimo_acceso_at`, `created_by`, timestamps.
 Restricciones: `role` ∈ {administrador_tecnico, encargado_evento, organizador, auditor, jurado, maestro_ceremonia, capturador, cobrador}; **`(role = 'capturador')` si y solo si `mesa_id` no es nulo**; `username` en minúsculas y no vacío (`~ '\S'`); `estado` ∈ {activo, inactivo}; `intentos_fallidos >= 0`. Sin `email`, `remember_token`, `sessions` ni `password_reset_tokens`.
+`intentos_fallidos` y `bloqueado_hasta` llevan el bloqueo por intentos del login ([`API.md`](API.md) §3, "Acceso"): se actualizan con la fila bloqueada (`FOR UPDATE`), en la misma transacción que la bitácora. Entrar bien los reinicia y pone `ultimo_acceso_at`; `make desbloquear USUARIO=... QUIEN=... MOTIVO=...` los reinicia antes de tiempo.
 
 ### personal_access_tokens
-Tabla estándar de Sanctum. `name` = nombre del dispositivo, `abilities` según el rol. Caducan a las **12 horas** de emitirse: lo aplica la configuración global de Sanctum (`expiration`, variable `SANCTUM_TOKEN_EXPIRATION`) a partir de `created_at`, así que `expires_at` queda nulo; solo serviría para acortar el plazo de un token concreto. Además se revocan al cerrar sesión o al inactivar al usuario.
+Tabla estándar de Sanctum. `name` = nombre del dispositivo (`device_name` del login), `abilities` según el rol (`Rol::habilidades()`). **Un token por dispositivo:** el login borra el token anterior del mismo usuario con el mismo `name`. Caducan a las **12 horas** de emitirse: lo aplica la configuración global de Sanctum (`expiration`, variable `SANCTUM_TOKEN_EXPIRATION`) a partir de `created_at`, así que `expires_at` queda nulo; solo serviría para acortar el plazo de un token concreto. Se revocan (se borran) al cerrar sesión; no son datos de negocio, así que el borrado físico no contradice el borrado lógico. El token de un usuario inactivo deja de servir de inmediato (lo revisa cada petición, `App\Actions\Acceso\ValidarTokenDeAcceso`); borrarlos al inactivar será parte de esa acción, que aún no existe.
 
 ### tarjetas
 `id`, `concurso_id`, `numero`, `mesa_id` (**nulo = reserva central**), timestamps. Único `(concurso_id, numero)`; `numero >= 1`; la mesa es del mismo concurso.
@@ -115,6 +116,19 @@ La pareja y la categoría por edad son del mismo concurso que el integrante: lla
 ### bitacora
 `id`, `concurso_id`, `user_id`, `accion`, `entidad`, `entidad_id`, `antes` (jsonb), `despues` (jsonb), `motivo`, `ip` (inet), `dispositivo`, `created_at`, `hash_anterior`, `hash`. **Solo inserción**: el trigger por fila `bitacora_solo_insercion` rechaza `UPDATE` y `DELETE`, y el trigger por sentencia `bitacora_sin_truncate` rechaza `TRUNCATE`. Este último hace falta porque los triggers por fila no se disparan con `TRUNCATE`, y Laravel trunca en PostgreSQL con `CASCADE`: sin él, `Concurso::truncate()` o `User::truncate()` vaciarían también la bitácora. Estos triggers protegen de errores de la aplicación, no de un superusuario, que puede desactivarlos (ver §12).
 `hash_anterior` y `hash` quedan **nulos por ahora** (pendiente, §10): la cadena de integridad debe resistir inserciones concurrentes (`pg_advisory_xact_lock` por concurso) y no se calcula hasta implementarla bien.
+Se escribe solo con `App\Actions\Bitacora\RegistrarEnBitacora`. `user_id` es quien hace la acción (nulo si nadie se ha autenticado, como en un login fallido); `entidad` y `entidad_id`, sobre qué la hace. Eventos de acceso (`App\Enums\EventoAcceso`), con `entidad = 'users'`, IP y dispositivo, y `concurso_id` nulo porque los usuarios no son de un concurso:
+
+| `accion` | `user_id` | `entidad_id` | Además |
+|---|---|---|---|
+| `acceso.login_exitoso` | el usuario | el usuario | |
+| `acceso.login_fallido` | nulo | el usuario (nulo si no existe) | `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`; `despues.intentos_fallidos` |
+| `acceso.bloqueo` | nulo | el usuario | `antes`/`despues` con `bloqueado_hasta` |
+| `acceso.desbloqueo` | quien lo autoriza (ADT o ENC activo; desde la consola, el de `--quien`) | el usuario | `antes`/`despues` con el contador y el bloqueo; `motivo` obligatorio; dispositivo `consola` |
+| `acceso.logout` | el usuario | el usuario | |
+
+Todos los eventos de acceso llevan además **`despues.origen`**: `api` si vienen de una petición al API (login, logout) o `consola` si vienen de un comando (`usuarios:desbloquear`). Va dentro de `despues`, sin columna propia; si el evento no tenía `despues`, queda `{"origen": "api"}`. Lo agrega `RegistrarEnBitacora` con su parámetro `origen` (`App\Enums\OrigenEvento`).
+
+Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podría ser un PIN tecleado en el campo equivocado).
 
 ## 5. Estados de la inscripción
 `registrada` → `documentos_verificados` → `hoja_impresa` → `confirmada` → `pagada` (la caja, ciclo 2). Existe también `preregistrada` (importación, ciclo 2).
