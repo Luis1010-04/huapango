@@ -6,6 +6,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
 - Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado, de un usuario inactivo o con alguna habilidad que su rol no tiene (por ejemplo, el comodín `*`) recibe `401`. **Sin sesiones ni cookies de SPA.**
+- CORS cerrado por defecto: solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguno), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin credenciales; se expone `Retry-After`.
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403** (§6).
 - Errores: `application/problem+json` (RFC 9457) con `type` (`about:blank`), `title`, `status`, `detail` y `codigo` (estable, §2); los de validación (`422`) traen además `errores` por campo. Mensajes en español de México. Los mensajes de validación del login ya están en español; la traducción general a `es_MX` está pendiente (hasta entonces, los demás caen al respaldo `en`).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.

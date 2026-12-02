@@ -157,3 +157,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Sin rutas `storage/{path}` (GET ni PUT): el disco `local` ya no sirve archivos (`serve` en `false`, RN-07).
   La prueba de rutas recorre todas las rutas registradas, con una lista blanca (método y URI) de las que no
   son del API, y exige que ninguna ruta del API excluya middleware.
+- CORS cerrado por defecto (`config/cors.php` publicado): antes, sin publicarlo, el framework aceptaba
+  cualquier origen y cabecera en `api/*`. Ahora solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguna
+  ruta con CORS), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin
+  credenciales y exponiendo `Retry-After`.

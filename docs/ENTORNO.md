@@ -119,6 +119,7 @@ Si cambias `DB_PASSWORD` después de crear el volumen, PostgreSQL conserva la an
 | `LOGIN_MAX_INTENTOS`, `LOGIN_BLOQUEO_MINUTOS` | Bloqueo por intentos: fallos seguidos antes de bloquear (5) y minutos que dura (15). Vacío o `0` usan esos valores. `make desbloquear` lo quita antes |
 | `LOGIN_LIMITE_POR_MINUTO`, `LOGIN_LIMITE_POR_MINUTO_IP` | Peticiones a `/auth/login` por minuto, además del bloqueo por usuario: desde una misma IP con un mismo usuario (10) y desde una misma IP con cualquier usuario (60). Vacío o `0` usan esos valores |
 | `TRUSTED_PROXIES` | Proxies de confianza (IP o subred). Dentro de Docker la fija Compose con `DOCKER_SUBNET`; vacía, no se confía en ninguno. Ver §3, "IP de cada dispositivo" |
+| `CORS_ALLOWED_ORIGINS` | Orígenes que pueden llamar al API desde un navegador (esquema, host y puerto exactos, separados por coma). Vacía: ninguno, CORS cerrado. Se llena cuando exista el frontend |
 | `SEED_PRINT_CREDENTIALS` | `true` solo en desarrollo; junto con `APP_ENV=local` habilita `DevelopmentSeeder` |
 | `L5_SWAGGER_ENABLED` | `true` en desarrollo. Con `false` no existen `/api/documentation`, `/docs` ni sus recursos (404); Compose lo fuerza a `false` en `evento` |
 | `L5_SWAGGER_GENERATE_ALWAYS` | `true` en desarrollo; Compose lo fuerza a `false` en `evento` |
