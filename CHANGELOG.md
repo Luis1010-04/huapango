@@ -65,7 +65,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   y habilidades; `logout` revoca solo el token actual.
 - Bloqueo por intentos fallidos (`LOGIN_MAX_INTENTOS=5`, `LOGIN_BLOQUEO_MINUTOS=15`) con
   `users.intentos_fallidos` y `bloqueado_hasta`: `429 acceso_bloqueado` con `Retry-After`. Entrar bien
-  reinicia el contador. Comando `usuarios:desbloquear` y objetivo `make desbloquear USUARIO=... [MOTIVO=...]`.
+  reinicia el contador. Comando `usuarios:desbloquear` y objetivo
+  `make desbloquear USUARIO=... QUIEN=... MOTIVO=...`: exige el motivo y quién lo autoriza (ADT o ENC activo),
+  y los dos quedan en la bitácora.
 - Límite de peticiones en `/auth/login`: 10 por minuto por IP y usuario (`LOGIN_LIMITE_POR_MINUTO`) y 60 por
   minuto por IP con cualquier usuario (`LOGIN_LIMITE_POR_MINUTO_IP`); 120 por minuto por usuario en el resto
   del API.
@@ -148,6 +150,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Nginx reemplaza los `X-Forwarded-*` del cliente: nadie puede inventar su IP para saltarse los límites ni
   ensuciar la bitácora.
 - La bitácora nunca guarda el PIN ni el token.
+- `usuarios:desbloquear` exige el motivo y quién lo autoriza (`--quien`, validado contra un administrador
+  técnico o encargado de evento activo); la bitácora guarda su `user_id`. `make desbloquear` pasa el usuario,
+  quién y el motivo como variables de entorno con su texto literal: un `$` o unas comillas en el motivo no se
+  interpretan ni rompen el comando.
 - Sin rutas `storage/{path}` (GET ni PUT): el disco `local` ya no sirve archivos (`serve` en `false`, RN-07).
   La prueba de rutas recorre todas las rutas registradas, con una lista blanca (método y URI) de las que no
   son del API, y exige que ninguna ruta del API excluya middleware.

@@ -13,7 +13,8 @@
 return [
     /*
      * Intentos fallidos seguidos antes de bloquear al usuario, y minutos que dura el bloqueo.
-     * Entrar bien reinicia el contador; `make desbloquear USUARIO=...` quita el bloqueo antes.
+     * Entrar bien reinicia el contador; `make desbloquear USUARIO=... QUIEN=... MOTIVO=...` quita el
+     * bloqueo antes.
      */
     'max_intentos' => (int) (env('LOGIN_MAX_INTENTOS') ?: 5),
     'bloqueo_minutos' => (int) (env('LOGIN_BLOQUEO_MINUTOS') ?: 15),

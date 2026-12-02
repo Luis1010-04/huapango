@@ -70,7 +70,7 @@ Probado sin interbloqueos: el seeder corrió dos veces seguidas mientras 4 proce
 ### users
 `id`, `username` (único, minúsculas), `nombre`, `password` (**hash del PIN**; se llama así por compatibilidad con Laravel, el API lo llama `pin`), `role`, `mesa_id` (nulo), `estado` (`activo`/`inactivo`), `intentos_fallidos`, `bloqueado_hasta`, `ultimo_acceso_at`, `created_by`, timestamps.
 Restricciones: `role` ∈ {administrador_tecnico, encargado_evento, organizador, auditor, jurado, maestro_ceremonia, capturador, cobrador}; **`(role = 'capturador')` si y solo si `mesa_id` no es nulo**; `username` en minúsculas y no vacío (`~ '\S'`); `estado` ∈ {activo, inactivo}; `intentos_fallidos >= 0`. Sin `email`, `remember_token`, `sessions` ni `password_reset_tokens`.
-`intentos_fallidos` y `bloqueado_hasta` llevan el bloqueo por intentos del login ([`API.md`](API.md) §3, "Acceso"): se actualizan con la fila bloqueada (`FOR UPDATE`), en la misma transacción que la bitácora. Entrar bien los reinicia y pone `ultimo_acceso_at`; `make desbloquear USUARIO=...` los reinicia antes de tiempo.
+`intentos_fallidos` y `bloqueado_hasta` llevan el bloqueo por intentos del login ([`API.md`](API.md) §3, "Acceso"): se actualizan con la fila bloqueada (`FOR UPDATE`), en la misma transacción que la bitácora. Entrar bien los reinicia y pone `ultimo_acceso_at`; `make desbloquear USUARIO=... QUIEN=... MOTIVO=...` los reinicia antes de tiempo.
 
 ### personal_access_tokens
 Tabla estándar de Sanctum. `name` = nombre del dispositivo (`device_name` del login), `abilities` según el rol (`Rol::habilidades()`). **Un token por dispositivo:** el login borra el token anterior del mismo usuario con el mismo `name`. Caducan a las **12 horas** de emitirse: lo aplica la configuración global de Sanctum (`expiration`, variable `SANCTUM_TOKEN_EXPIRATION`) a partir de `created_at`, así que `expires_at` queda nulo; solo serviría para acortar el plazo de un token concreto. Se revocan (se borran) al cerrar sesión; no son datos de negocio, así que el borrado físico no contradice el borrado lógico. El token de un usuario inactivo deja de servir de inmediato (lo revisa cada petición, `App\Actions\Acceso\ValidarTokenDeAcceso`); borrarlos al inactivar será parte de esa acción, que aún no existe.
@@ -123,7 +123,7 @@ Se escribe solo con `App\Actions\Bitacora\RegistrarEnBitacora`. `user_id` es qui
 | `acceso.login_exitoso` | el usuario | el usuario | |
 | `acceso.login_fallido` | nulo | el usuario (nulo si no existe) | `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`; `despues.intentos_fallidos` |
 | `acceso.bloqueo` | nulo | el usuario | `antes`/`despues` con `bloqueado_hasta` |
-| `acceso.desbloqueo` | quien desbloquea (nulo desde la consola) | el usuario | `antes`/`despues` con el contador y el bloqueo; `motivo` opcional; dispositivo `consola` |
+| `acceso.desbloqueo` | quien lo autoriza (ADT o ENC activo; desde la consola, el de `--quien`) | el usuario | `antes`/`despues` con el contador y el bloqueo; `motivo` obligatorio; dispositivo `consola` |
 | `acceso.logout` | el usuario | el usuario | |
 
 Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podría ser un PIN tecleado en el campo equivocado).

@@ -67,7 +67,7 @@ El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy 
 | `migrate` | Ejecuta las migraciones pendientes |
 | `seed` | Ejecuta seeders (`make seed SEEDER=DevelopmentSeeder` para uno en concreto) |
 | `fresh` | Borra y recrea la base con `DatabaseSeeder` (**solo perfil `dev`**): catálogos y, con `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`, los usuarios de desarrollo con sus credenciales impresas |
-| `desbloquear` | Quita el bloqueo por intentos fallidos de un usuario y lo deja en la bitácora: `make desbloquear USUARIO=<username> [MOTIVO="..."]`. Funciona en los dos perfiles |
+| `desbloquear` | Quita el bloqueo por intentos fallidos de un usuario y lo deja en la bitácora: `make desbloquear USUARIO=<username> QUIEN=<username> MOTIVO="..."`: `QUIEN` es quien lo autoriza (administrador técnico o encargado de evento activo) y el motivo es obligatorio; los dos quedan en la bitácora. El motivo se pasa tal cual, aunque traiga `$` o comillas. Funciona en los dos perfiles |
 | `test` | Pest contra PostgreSQL (`make test ARGS="--filter=..."`). Solo `dev` |
 | `lint` / `lint-fix` | Revisar o corregir estilo (Pint). Solo `dev` |
 | `analyse` | Análisis estático (Larastan, nivel 8). Solo `dev` |

@@ -21,9 +21,10 @@ final class DesbloquearUsuario
     ) {}
 
     /**
+     * @param  User  $quien  quien autoriza el desbloqueo (queda como user_id en la bitácora)
      * @return bool false si el usuario no tenía intentos fallidos ni bloqueo (no cambia nada).
      */
-    public function handle(User $usuario, ?string $motivo, string $dispositivo, ?User $quien = null, ?string $ip = null): bool
+    public function handle(User $usuario, User $quien, string $motivo, string $dispositivo, ?string $ip = null): bool
     {
         return DB::transaction(function () use ($usuario, $motivo, $dispositivo, $quien, $ip): bool {
             $usuario = User::query()->whereKey($usuario->id)->lockForUpdate()->firstOrFail();
