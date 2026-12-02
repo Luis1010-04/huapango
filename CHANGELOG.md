@@ -82,8 +82,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `application/problem+json`). Prueba unitaria: cada habilidad de un rol la exige un permiso que ese rol
   tiene en la tabla.
 - Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
-- Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP y
-  dispositivo.
+- Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP,
+  dispositivo y origen (`despues.origen`: `api` o `consola`, sin cambiar el esquema).
 - OpenAPI de los endpoints de acceso con el esquema bearer (botón Authorize) y esquemas compartidos
   (`Problema`, `UsuarioActual`, `Sesion`, `Mesa`).
 - Subred fija para la red de Docker (`DOCKER_SUBNET`, `172.30.0.0/24`) y `TRUSTED_PROXIES`: Laravel solo
@@ -161,3 +161,5 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   cualquier origen y cabecera en `api/*`. Ahora solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguna
   ruta con CORS), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin
   credenciales y exponiendo `Retry-After`.
+- `device_name` del login solo acepta letras sin acentos, números, espacios, punto, guion y guion bajo (de 1
+  a 100): nada de caracteres de control, saltos de línea ni símbolos en la bitácora.

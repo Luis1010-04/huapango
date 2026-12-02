@@ -45,7 +45,7 @@ Otros, poco frecuentes: `peticion_invalida` (400), `contenido_demasiado_grande` 
 | GET | `/auth/me` | Autenticado | Usuario, rol, mesa y habilidades. |
 
 **`POST /auth/login`** (implementado):
-- Cuerpo: `username` (texto, hasta 50; se compara en minúsculas y sin espacios alrededor), `pin` (**texto** de exactamente 6 dígitos, puede empezar con 0) y `device_name` (texto, hasta 100, sin caracteres de control). Un error de formato da `422 validacion` y no cuenta como intento fallido.
+- Cuerpo: `username` (texto, hasta 50; se compara en minúsculas y sin espacios alrededor), `pin` (**texto** de exactamente 6 dígitos, puede empezar con 0) y `device_name` (de 1 a 100 caracteres: letras sin acentos, números, espacios, punto, guion y guion bajo, `^[A-Za-z0-9 ._-]{1,100}$`). Un error de formato da `422 validacion` y no cuenta como intento fallido.
 - `200`: `{"data": {"token": "12|…", "tipo_token": "Bearer", "usuario": {…}}}`, donde `usuario` es lo mismo que devuelve `/auth/me`. El token solo se ve aquí (la base guarda su hash).
 - **Un token por dispositivo:** el nombre del token es el `device_name`. Entrar de nuevo con el mismo `device_name` revoca el token anterior **de ese usuario** en ese dispositivo; los de sus otros dispositivos, y los de otros usuarios con el mismo nombre de dispositivo, siguen sirviendo.
 - Habilidades del token: las de `Rol::habilidades()` (§6).
@@ -59,7 +59,7 @@ Otros, poco frecuentes: `peticion_invalida` (400), `contenido_demasiado_grande` 
 
 Login, logout y me **no exigen ningún permiso** de la tabla central: login es público y los otros dos solo piden un token válido, así que sirven a cualquier rol.
 
-**Bitácora:** `acceso.login_exitoso`, `acceso.login_fallido` (en `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`), `acceso.bloqueo`, `acceso.desbloqueo` y `acceso.logout`, con IP y dispositivo. Nunca el PIN ni el token, ni el usuario intentado cuando no existe ([`DATABASE.md`](DATABASE.md) §4, `bitacora`).
+**Bitácora:** `acceso.login_exitoso`, `acceso.login_fallido` (en `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`), `acceso.bloqueo`, `acceso.desbloqueo` y `acceso.logout`, con IP, dispositivo y origen (`despues.origen`: `api` o `consola`). Nunca el PIN ni el token, ni el usuario intentado cuando no existe ([`DATABASE.md`](DATABASE.md) §4, `bitacora`).
 
 ### Catálogos y apoyo
 Todas son lecturas del capturador con la habilidad `registro:leer`. La columna **Permiso** es el que declara la ruta (§6).

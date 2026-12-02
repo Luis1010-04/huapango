@@ -37,7 +37,7 @@ final class AuthController extends Controller
             properties: [
                 new OA\Property(property: 'username', type: 'string', maxLength: 50, example: 'cap-infantil'),
                 new OA\Property(property: 'pin', description: 'Texto de 6 dígitos (puede empezar con 0).', type: 'string', pattern: '^\d{6}$', example: '012345'),
-                new OA\Property(property: 'device_name', description: 'Nombre del dispositivo; identifica su token.', type: 'string', maxLength: 100, example: 'tableta-mesa-infantil'),
+                new OA\Property(property: 'device_name', description: 'Nombre del dispositivo; identifica su token. Letras sin acentos, números, espacios, punto, guion y guion bajo.', type: 'string', maxLength: 100, pattern: '^[A-Za-z0-9 ._-]{1,100}$', example: 'tableta-mesa-infantil'),
             ],
         )),
         tags: ['Acceso'],

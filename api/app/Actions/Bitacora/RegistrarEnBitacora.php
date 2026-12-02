@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Bitacora;
 
+use App\Enums\OrigenEvento;
 use App\Models\Bitacora;
 use App\Models\User;
 
@@ -12,6 +13,7 @@ use App\Models\User;
  *
  * Nunca recibe PIN, tokens ni datos personales completos. $usuario es quien hace la acción (nulo si
  * nadie se ha autenticado, como en un login fallido); $entidad y $entidadId, sobre qué la hace.
+ * $origen (api o consola) se guarda en despues.origen.
  */
 final class RegistrarEnBitacora
 {
@@ -30,7 +32,12 @@ final class RegistrarEnBitacora
         ?string $ip = null,
         ?string $dispositivo = null,
         ?int $concursoId = null,
+        ?OrigenEvento $origen = null,
     ): Bitacora {
+        if ($origen !== null) {
+            $despues = [...($despues ?? []), 'origen' => $origen->value];
+        }
+
         $registro = new Bitacora;
         $registro->concurso_id = $concursoId;
         $registro->user_id = $usuario?->id;

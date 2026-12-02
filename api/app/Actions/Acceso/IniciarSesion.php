@@ -9,6 +9,7 @@ use App\Domain\Acceso\EstadoDeIntentos;
 use App\Enums\EstadoUsuario;
 use App\Enums\EventoAcceso;
 use App\Enums\MotivoLoginFallido;
+use App\Enums\OrigenEvento;
 use App\Exceptions\Acceso\AccesoBloqueado;
 use App\Exceptions\Acceso\CredencialesInvalidas;
 use App\Exceptions\ProblemaHttp;
@@ -114,6 +115,7 @@ final class IniciarSesion
             usuario: $usuario,
             ip: $ip,
             dispositivo: $dispositivo,
+            origen: OrigenEvento::Api,
         );
 
         return new SesionIniciada($usuario->withAccessToken($nuevo->accessToken), $nuevo->plainTextToken);
@@ -144,6 +146,7 @@ final class IniciarSesion
             ],
             ip: $ip,
             dispositivo: $dispositivo,
+            origen: OrigenEvento::Api,
         );
 
         return new AccesoBloqueado($nuevo->bloqueadoHasta ?? $ahora, $ahora);
@@ -164,6 +167,7 @@ final class IniciarSesion
             motivo: MotivoLoginFallido::UsuarioInexistente->value,
             ip: $ip,
             dispositivo: $dispositivo,
+            origen: OrigenEvento::Api,
         );
 
         if ($estado->bloqueadoEn($ahora)) {
@@ -210,6 +214,7 @@ final class IniciarSesion
             motivo: $motivo->value,
             ip: $ip,
             dispositivo: $dispositivo,
+            origen: OrigenEvento::Api,
         );
     }
 

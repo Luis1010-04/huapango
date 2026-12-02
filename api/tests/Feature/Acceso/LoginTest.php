@@ -175,8 +175,25 @@ it('responde 422 sin contar un intento si el PIN no es texto de 6 dígitos', fun
     'con dígitos no ASCII' => ['٤٨٢٩١٥', 'El PIN debe tener exactamente 6 dígitos.'],
 ]);
 
-it('responde 422 si el nombre del dispositivo trae caracteres de control', function () {
-    $response = intentarLogin('auditor', PIN_CORRECTO, "tableta\x1b[31m");
+it('responde 422 si el nombre del dispositivo trae caracteres fuera de letras sin acentos, números, espacios, punto y guiones', function (string $dispositivo) {
+    $response = intentarLogin('auditor', PIN_CORRECTO, $dispositivo);
 
-    $response->assertUnprocessable()->assertJsonPath('errores.device_name', ['El nombre del dispositivo tiene caracteres no permitidos.']);
+    $response->assertUnprocessable()->assertJsonPath('errores.device_name', [
+        'El nombre del dispositivo solo puede tener letras sin acentos, números, espacios, punto, guion y guion bajo.',
+    ]);
+})->with([
+    'caracteres de control' => ["tableta\x1b[31m"],
+    'salto de línea' => ["tableta\n1"],
+    'acentos y eñe' => ['tableta-niños'],
+    'diagonal' => ['tableta/1'],
+    'comillas' => ['tableta "1"'],
+    'emoji' => ['tableta 📱'],
+]);
+
+it('acepta un nombre de dispositivo con letras, números, espacios, punto, guion y guion bajo', function () {
+    usuarioConRol(Rol::Auditor, ['username' => 'auditor', 'password' => PIN_CORRECTO]);
+
+    $response = intentarLogin('auditor', PIN_CORRECTO, 'Tableta Mesa_1.infantil-2');
+
+    $response->assertOk()->assertJsonPath('data.usuario.dispositivo', 'Tableta Mesa_1.infantil-2');
 });

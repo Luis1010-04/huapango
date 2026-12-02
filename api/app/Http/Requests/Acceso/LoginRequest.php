@@ -27,8 +27,8 @@ final class LoginRequest extends FormRequest
             'username' => ['required', 'string', 'max:50'],
             // Texto, no número: un PIN puede empezar con cero.
             'pin' => ['required', 'string', 'regex:/\A\d{6}\z/'],
-            // Sin caracteres de control: el nombre del dispositivo va a la bitácora.
-            'device_name' => ['required', 'string', 'max:100', 'regex:/\A[^\p{C}]+\z/u'],
+            // Solo letras sin acentos, números, espacios, punto, guion y guion bajo: va a la bitácora.
+            'device_name' => ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9 ._-]{1,100}\z/'],
         ];
     }
 
@@ -47,7 +47,7 @@ final class LoginRequest extends FormRequest
             'device_name.required' => 'Falta el nombre del dispositivo.',
             'device_name.string' => 'El nombre del dispositivo debe ser texto.',
             'device_name.max' => 'El nombre del dispositivo no puede tener más de 100 caracteres.',
-            'device_name.regex' => 'El nombre del dispositivo tiene caracteres no permitidos.',
+            'device_name.regex' => 'El nombre del dispositivo solo puede tener letras sin acentos, números, espacios, punto, guion y guion bajo.',
         ];
     }
 

@@ -40,7 +40,7 @@ it('quita el bloqueo, reinicia el contador y registra en la bitácora quién lo 
         ->and($registro->user_id)->toBe($autoriza->id)
         ->and($registro->entidad_id)->toBe($usuario->id)
         ->and($registro->antes)->toEqual(['intentos_fallidos' => 5, 'bloqueado_hasta' => '2027-02-05T10:15:00Z'])
-        ->and($registro->despues)->toEqual(['intentos_fallidos' => 0, 'bloqueado_hasta' => null])
+        ->and($registro->despues)->toEqual(['intentos_fallidos' => 0, 'bloqueado_hasta' => null, 'origen' => 'consola'])
         ->and($registro->motivo)->toBe('Olvidó su PIN; lo confirmó en persona')
         ->and($registro->dispositivo)->toBe('consola');
 })->with(rolesComoDataset([Rol::AdministradorTecnico, Rol::EncargadoEvento]));

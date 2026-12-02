@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Actions\Acceso\DesbloquearUsuario;
 use App\Enums\EstadoUsuario;
+use App\Enums\OrigenEvento;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -67,7 +68,7 @@ final class DesbloquearUsuarioCommand extends Command
             return self::FAILURE;
         }
 
-        if (! $desbloquearUsuario->handle($usuario, $autoriza, $motivo, dispositivo: 'consola')) {
+        if (! $desbloquearUsuario->handle($usuario, $autoriza, $motivo, dispositivo: 'consola', origen: OrigenEvento::Consola)) {
             $this->info("El usuario «{$username}» no tenía intentos fallidos ni bloqueo: no se cambió nada.");
 
             return self::SUCCESS;

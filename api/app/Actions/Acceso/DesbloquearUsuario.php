@@ -6,6 +6,7 @@ namespace App\Actions\Acceso;
 
 use App\Actions\Bitacora\RegistrarEnBitacora;
 use App\Enums\EventoAcceso;
+use App\Enums\OrigenEvento;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -22,11 +23,12 @@ final class DesbloquearUsuario
 
     /**
      * @param  User  $quien  quien autoriza el desbloqueo (queda como user_id en la bitácora)
+     * @param  OrigenEvento  $origen  consola (comando) o api (el endpoint, cuando exista)
      * @return bool false si el usuario no tenía intentos fallidos ni bloqueo (no cambia nada).
      */
-    public function handle(User $usuario, User $quien, string $motivo, string $dispositivo, ?string $ip = null): bool
+    public function handle(User $usuario, User $quien, string $motivo, string $dispositivo, OrigenEvento $origen, ?string $ip = null): bool
     {
-        return DB::transaction(function () use ($usuario, $motivo, $dispositivo, $quien, $ip): bool {
+        return DB::transaction(function () use ($usuario, $motivo, $dispositivo, $origen, $quien, $ip): bool {
             $usuario = User::query()->whereKey($usuario->id)->lockForUpdate()->firstOrFail();
 
             if ($usuario->intentos_fallidos === 0 && $usuario->bloqueado_hasta === null) {
@@ -52,6 +54,7 @@ final class DesbloquearUsuario
                 motivo: $motivo,
                 ip: $ip,
                 dispositivo: $dispositivo,
+                origen: $origen,
             );
 
             return true;

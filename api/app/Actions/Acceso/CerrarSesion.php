@@ -6,6 +6,7 @@ namespace App\Actions\Acceso;
 
 use App\Actions\Bitacora\RegistrarEnBitacora;
 use App\Enums\EventoAcceso;
+use App\Enums\OrigenEvento;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -32,6 +33,7 @@ final class CerrarSesion
                 usuario: $usuario,
                 ip: $ip,
                 dispositivo: $token->name,
+                origen: OrigenEvento::Api,
             );
         });
     }

@@ -10,7 +10,7 @@ use Illuminate\Support\Sleep;
 
 /*
  * El acceso deja huella en la bitácora: login exitoso, login fallido (con su motivo), bloqueo y
- * logout, con IP y dispositivo. Nunca el PIN ni el token.
+ * logout, con IP, dispositivo y origen (despues.origen = "api"). Nunca el PIN ni el token.
  */
 
 beforeEach(function () {
@@ -48,7 +48,7 @@ it('registra los fallos, el bloqueo, el login exitoso y el logout de un usuario'
         'user_id' => null,
         'entidad_id' => $usuario->id,
         'antes' => null,
-        'despues' => $intentos === null ? null : ['intentos_fallidos' => $intentos],
+        'despues' => ($intentos === null ? [] : ['intentos_fallidos' => $intentos]) + ['origen' => 'api'],
         'dispositivo' => 'tableta-1',
     ];
     expect(bitacoraDeAcceso())->toEqual([
@@ -61,7 +61,7 @@ it('registra los fallos, el bloqueo, el login exitoso y el logout de un usuario'
             'user_id' => null,
             'entidad_id' => $usuario->id,
             'antes' => ['bloqueado_hasta' => null],
-            'despues' => ['bloqueado_hasta' => '2027-02-05T10:15:00Z', 'intentos_fallidos' => 3],
+            'despues' => ['bloqueado_hasta' => '2027-02-05T10:15:00Z', 'intentos_fallidos' => 3, 'origen' => 'api'],
             'dispositivo' => 'tableta-1',
         ],
         $fallo(MotivoLoginFallido::UsuarioBloqueado, null),
@@ -71,7 +71,7 @@ it('registra los fallos, el bloqueo, el login exitoso y el logout de un usuario'
             'user_id' => $usuario->id,
             'entidad_id' => $usuario->id,
             'antes' => null,
-            'despues' => null,
+            'despues' => ['origen' => 'api'],
             'dispositivo' => 'tableta-1',
         ],
         [
@@ -80,7 +80,7 @@ it('registra los fallos, el bloqueo, el login exitoso y el logout de un usuario'
             'user_id' => $usuario->id,
             'entidad_id' => $usuario->id,
             'antes' => null,
-            'despues' => null,
+            'despues' => ['origen' => 'api'],
             'dispositivo' => 'tableta-1',
         ],
     ]);
@@ -92,9 +92,9 @@ it('registra el motivo del fallo de un usuario inexistente o inactivo, sin guard
     intentarLogin('no-existe', PIN_INCORRECTO)->assertUnauthorized();
     intentarLogin('baja', PIN_CORRECTO)->assertUnauthorized();
 
-    expect(Bitacora::query()->orderBy('id')->get(['motivo', 'entidad_id'])->toArray())->toBe([
-        ['motivo' => MotivoLoginFallido::UsuarioInexistente->value, 'entidad_id' => null],
-        ['motivo' => MotivoLoginFallido::UsuarioInactivo->value, 'entidad_id' => $inactivo->id],
+    expect(Bitacora::query()->orderBy('id')->get(['motivo', 'entidad_id', 'despues'])->toArray())->toEqual([
+        ['motivo' => MotivoLoginFallido::UsuarioInexistente->value, 'entidad_id' => null, 'despues' => ['origen' => 'api']],
+        ['motivo' => MotivoLoginFallido::UsuarioInactivo->value, 'entidad_id' => $inactivo->id, 'despues' => ['intentos_fallidos' => 1, 'origen' => 'api']],
     ])
         ->and(DB::table('bitacora')->get()->toJson())->not->toContain('no-existe');
 });

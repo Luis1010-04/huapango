@@ -126,6 +126,8 @@ Se escribe solo con `App\Actions\Bitacora\RegistrarEnBitacora`. `user_id` es qui
 | `acceso.desbloqueo` | quien lo autoriza (ADT o ENC activo; desde la consola, el de `--quien`) | el usuario | `antes`/`despues` con el contador y el bloqueo; `motivo` obligatorio; dispositivo `consola` |
 | `acceso.logout` | el usuario | el usuario | |
 
+Todos los eventos de acceso llevan además **`despues.origen`**: `api` si vienen de una petición al API (login, logout) o `consola` si vienen de un comando (`usuarios:desbloquear`). Va dentro de `despues`, sin columna propia; si el evento no tenía `despues`, queda `{"origen": "api"}`. Lo agrega `RegistrarEnBitacora` con su parámetro `origen` (`App\Enums\OrigenEvento`).
+
 Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podría ser un PIN tecleado en el campo equivocado).
 
 ## 5. Estados de la inscripción
