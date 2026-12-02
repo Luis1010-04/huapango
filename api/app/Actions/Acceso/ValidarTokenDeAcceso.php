@@ -13,7 +13,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 /**
  * Única regla que decide si un token de Sanctum sigue sirviendo. Sanctum la llama en cada petición
  * (Sanctum::authenticateAccessTokensUsing, en AppServiceProvider) después de aplicar la caducidad
- * global de 12 horas (SANCTUM_TOKEN_EXPIRATION). Un token que no sirve recibe 401.
+ * global de 12 horas (SANCTUM_TOKEN_EXPIRATION). Un token que no sirve recibe 401: el de un usuario
+ * inactivo, el que trae habilidades que su rol no tiene y el caducado.
  */
 final class ValidarTokenDeAcceso
 {
@@ -26,6 +27,13 @@ final class ValidarTokenDeAcceso
 
         // Un usuario inactivo no entra, aunque su token no haya caducado.
         if (! $usuario instanceof User || $usuario->estado !== EstadoUsuario::Activo) {
+            return false;
+        }
+
+        // Un token con alguna habilidad que su rol no tiene no sirve: el comodín "*", un token emitido
+        // a mano o uno de antes de que el rol perdiera una habilidad. Así un token nunca concede más
+        // que su rol, aunque la tabla de permisos también lo niegue más adelante.
+        if (array_diff($token->abilities ?? [], $usuario->role->habilidades()) !== []) {
             return false;
         }
 

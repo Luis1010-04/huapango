@@ -138,6 +138,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - El token de un usuario inactivo deja de servir de inmediato (una sola regla en
   `Sanctum::authenticateAccessTokensUsing`, preparada para una caducidad por rol).
 - El comodín `*` de Sanctum no concede habilidades en el middleware `permiso`.
+- Un token con alguna habilidad que su rol no tiene (incluido el comodín `*`) no autentica: `401` desde
+  `ValidarTokenDeAcceso`, antes de llegar a la tabla de permisos.
 - Nginx reemplaza los `X-Forwarded-*` del cliente: nadie puede inventar su IP para saltarse los límites ni
   ensuciar la bitácora.
 - La bitácora nunca guarda el PIN ni el token.

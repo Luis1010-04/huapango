@@ -4,8 +4,10 @@ use App\Enums\Accion;
 use App\Enums\Modulo;
 use App\Enums\Rol;
 use App\Http\Middleware\ExigirPermiso;
+use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
 
 /*
  * El middleware "permiso" exige las dos capas: el permiso del rol en la tabla central y la
@@ -42,6 +44,24 @@ beforeEach(function () {
     Route::get('api/v1/prueba-permiso/sin-autenticacion', fn () => response()->noContent())
         ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear));
 });
+
+/**
+ * Autentica al usuario con un token que trae exactamente estas habilidades, sin pasar por la
+ * validación del token (ValidarTokenDeAcceso), para probar sola la capa del middleware y del Gate.
+ *
+ * NO las juntes con las pruebas por Bearer de tests/Feature/SanctumTokenTest.php: por Bearer, un
+ * token con habilidades que su rol no tiene (o con el comodín "*") recibe 401 antes de llegar aquí,
+ * así que nunca probaría esta capa. Las dos capas se prueban por separado a propósito: si una se
+ * rompe, la otra sigue negando.
+ *
+ * @param  list<string>  $habilidades
+ */
+function autenticadoConHabilidades(User $usuario, array $habilidades): TestCase
+{
+    $token = $usuario->createToken('tableta-prueba', $habilidades)->accessToken;
+
+    return test()->actingAs($usuario->withAccessToken($token), 'sanctum');
+}
 
 dataset('lecturas de la captura', [
     'catálogo de estilos (configuracion.ver)' => ['/api/v1/prueba-permiso/catalogos/estilos'],
@@ -109,19 +129,20 @@ it('responde 403 al capturador si su token no trae registro:escribir', function 
     $response->assertForbidden();
 });
 
+// Capa del middleware: por Bearer, estos tokens ya reciben 401 (SanctumTokenTest). Ver autenticadoConHabilidades().
 it('responde 403 al capturador con un token comodín «*», que no concede ninguna habilidad', function () {
-    $token = tokenDe(usuarioConRol(Rol::Capturador), habilidades: ['*']);
+    $capturador = usuarioConRol(Rol::Capturador);
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/parejas');
+    $response = autenticadoConHabilidades($capturador, ['*'])->postJson('/api/v1/prueba-permiso/parejas');
 
-    $response->assertForbidden();
+    $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
 });
 
 it('responde 403 en un permiso sin habilidad de token en este ciclo, aunque la tabla lo conceda', function () {
     $administrador = usuarioConRol(Rol::AdministradorTecnico);
-    $token = tokenDe($administrador, habilidades: ['registro:leer', 'registro:escribir']);
 
-    $response = $this->withToken($token)->postJson('/api/v1/prueba-permiso/usuarios');
+    $response = autenticadoConHabilidades($administrador, ['registro:leer', 'registro:escribir'])
+        ->postJson('/api/v1/prueba-permiso/usuarios');
 
     expect(Gate::forUser($administrador)->allows('usuarios.crear'))->toBeTrue();
     $response->assertForbidden();
@@ -137,7 +158,7 @@ it('responde 401 en una ruta que olvidó auth:sanctum, aunque el token sea váli
 
 it('responde 500 y no deja pasar una ruta que declara un permiso que no existe', function () {
     config(['app.debug' => false]);
-    $token = tokenDe(usuarioConRol(Rol::Capturador), habilidades: ['*']);
+    $token = tokenDe(usuarioConRol(Rol::Capturador));
 
     $response = $this->withToken($token)->getJson('/api/v1/prueba-permiso/mal-declarada');
 

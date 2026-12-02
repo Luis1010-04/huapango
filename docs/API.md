@@ -5,7 +5,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
-- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado o de un usuario inactivo recibe `401`. **Sin sesiones ni cookies de SPA.**
+- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado, de un usuario inactivo o con alguna habilidad que su rol no tiene (por ejemplo, el comodín `*`) recibe `401`. **Sin sesiones ni cookies de SPA.**
 - **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403** (§6).
 - Errores: `application/problem+json` (RFC 9457) con `type` (`about:blank`), `title`, `status`, `detail` y `codigo` (estable, §2); los de validación (`422`) traen además `errores` por campo. Mensajes en español de México. Los mensajes de validación del login ya están en español; la traducción general a `es_MX` está pendiente (hasta entonces, los demás caen al respaldo `en`).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.
@@ -116,7 +116,7 @@ Reglas:
 Cada endpoint protegido exige **dos capas**, y las dos tienen que dejar pasar:
 
 1. **El permiso del rol** en la tabla central, `App\Domain\Acceso\MatrizPermisos`: la matriz de [`SRS.md`](SRS.md) §7 celda por celda (módulo × acción V, C, E, A, S). Cada permiso es un Gate (`inscripciones.crear`, `configuracion.ver`…). Sin superusuario: el administrador técnico no tiene permisos fuera de la tabla.
-2. **La habilidad del token** que ese permiso exige en el ciclo actual. Hoy: `configuracion.ver` e `inscripciones.ver` → `registro:leer`; `inscripciones.crear` e `inscripciones.editar` → `registro:escribir`. Un permiso sin habilidad asignada todavía no tiene endpoints y se niega a todos. La habilidad se compara de forma literal: un token con el comodín `*` no recibe nada.
+2. **La habilidad del token** que ese permiso exige en el ciclo actual. Hoy: `configuracion.ver` e `inscripciones.ver` → `registro:leer`; `inscripciones.crear` e `inscripciones.editar` → `registro:escribir`. Un permiso sin habilidad asignada todavía no tiene endpoints y se niega a todos. La habilidad se compara de forma literal: un token con el comodín `*` no recibe nada. Además, un token con alguna habilidad que su rol no tiene (incluido `*`) no autentica: recibe `401` antes de llegar a la tabla (`ValidarTokenDeAcceso`).
 
 | Rol | Habilidades del token en el ciclo 1 |
 |---|---|
