@@ -9,6 +9,8 @@ use Illuminate\Support\Sleep;
  * Los límites de peticiones y la bitácora usan la IP de cada dispositivo, nunca la del contenedor
  * del proxy: dos tabletas no comparten límite. Nginx entrega la IP en REMOTE_ADDR; si la petición
  * llega de la red de Docker, Laravel toma X-Forwarded-For (que Nginx reescribe).
+ *
+ * El login tiene dos límites: por IP y usuario (10 por minuto) y por IP con cualquier usuario (60).
  */
 
 beforeEach(function () {
@@ -16,8 +18,23 @@ beforeEach(function () {
     config(['trustedproxy.proxies' => '172.30.0.0/24']);
 });
 
-it('limita /auth/login por IP sin agrupar a dos dispositivos', function () {
-    config(['acceso.login_por_minuto' => 3]);
+it('limita /auth/login por IP y usuario sin frenar a otro usuario ni a otro dispositivo', function () {
+    config(['acceso.login_por_minuto' => 3, 'acceso.login_por_minuto_ip' => 100]);
+    foreach (range(1, 3) as $intento) {
+        intentarLogin('Nadie', PIN_INCORRECTO, ip: '192.168.1.21')->assertUnauthorized();
+    }
+
+    $mismoUsuario = intentarLogin(' nadie ', PIN_INCORRECTO, ip: '192.168.1.21');
+    $otroUsuario = intentarLogin('otro', PIN_INCORRECTO, ip: '192.168.1.21');
+    $otraTableta = intentarLogin('nadie', PIN_INCORRECTO, ip: '192.168.1.22');
+
+    $mismoUsuario->assertTooManyRequests()->assertHeader('Retry-After')->assertJson(['codigo' => 'demasiadas_peticiones']);
+    $otroUsuario->assertUnauthorized()->assertJson(['codigo' => 'credenciales_invalidas']);
+    $otraTableta->assertUnauthorized()->assertJson(['codigo' => 'credenciales_invalidas']);
+});
+
+it('limita /auth/login por IP con un tope propio aunque cada intento use otro usuario', function () {
+    config(['acceso.login_por_minuto' => 100, 'acceso.login_por_minuto_ip' => 3]);
     foreach (range(1, 3) as $intento) {
         intentarLogin("nadie-{$intento}", PIN_INCORRECTO, ip: '192.168.1.21')->assertUnauthorized();
     }
@@ -28,6 +45,20 @@ it('limita /auth/login por IP sin agrupar a dos dispositivos', function () {
     $mismaTableta->assertTooManyRequests()->assertHeader('Retry-After')->assertJson(['codigo' => 'demasiadas_peticiones']);
     $otraTableta->assertUnauthorized()->assertJson(['codigo' => 'credenciales_invalidas']);
 });
+
+it('toma 10 por IP y usuario y 60 por IP si las variables están vacías o valen 0', function (?string $valor) {
+    $config = conVariableDeEntorno('LOGIN_LIMITE_POR_MINUTO', $valor, fn () => conVariableDeEntorno(
+        'LOGIN_LIMITE_POR_MINUTO_IP', $valor, fn () => require config_path('acceso.php'),
+    ));
+
+    expect($config)
+        ->login_por_minuto->toBe(10)
+        ->login_por_minuto_ip->toBe(60);
+})->with([
+    'sin definir' => [null],
+    'vacías' => [''],
+    'cero' => ['0'],
+]);
 
 it('cuenta el límite del login por la IP del dispositivo aunque todas lleguen por el mismo proxy', function () {
     config(['acceso.login_por_minuto' => 1]);

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 
@@ -57,9 +58,18 @@ class AppServiceProvider extends ServiceProvider
      */
     private function definirLimitesDePeticiones(): void
     {
-        // Estricto en el login, por IP; el bloqueo por usuario va aparte (IniciarSesion).
-        RateLimiter::for('login', static fn (Request $request): Limit => Limit::perMinute((int) config('acceso.login_por_minuto'))
-            ->by('login|'.$request->ip()));
+        // Estricto en el login: por IP y usuario, y un tope más alto por IP. El bloqueo por usuario va
+        // aparte (IniciarSesion). El usuario se normaliza como en LoginRequest; si no es texto, cuenta
+        // como vacío (la validación lo rechaza después con 422).
+        RateLimiter::for('login', static function (Request $request): array {
+            $username = $request->input('username');
+            $username = is_string($username) ? Str::lower(trim($username)) : '';
+
+            return [
+                Limit::perMinute((int) config('acceso.login_por_minuto'))->by('login|'.$request->ip().'|'.$username),
+                Limit::perMinute((int) config('acceso.login_por_minuto_ip'))->by('login-ip|'.$request->ip()),
+            ];
+        });
 
         // Estándar en el resto, por usuario autenticado; sin token, por IP.
         RateLimiter::for('api', static function (Request $request): Limit {

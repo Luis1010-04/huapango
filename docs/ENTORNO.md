@@ -117,7 +117,7 @@ Si cambias `DB_PASSWORD` después de crear el volumen, PostgreSQL conserva la an
 | `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`, `CACHE_STORE=database` | API sin estado: sin sesiones (autenticación solo por token) ni colas persistentes por ahora |
 | `SANCTUM_TOKEN_EXPIRATION` | Caducidad de los tokens en minutos desde que se emiten: `720` (12 horas). Vacío o `0` también usan 720 (no hay tokens sin caducidad) |
 | `LOGIN_MAX_INTENTOS`, `LOGIN_BLOQUEO_MINUTOS` | Bloqueo por intentos: fallos seguidos antes de bloquear (5) y minutos que dura (15). Vacío o `0` usan esos valores. `make desbloquear` lo quita antes |
-| `LOGIN_LIMITE_POR_MINUTO` | Peticiones a `/auth/login` por minuto desde una misma IP (10), además del bloqueo por usuario |
+| `LOGIN_LIMITE_POR_MINUTO`, `LOGIN_LIMITE_POR_MINUTO_IP` | Peticiones a `/auth/login` por minuto, además del bloqueo por usuario: desde una misma IP con un mismo usuario (10) y desde una misma IP con cualquier usuario (60). Vacío o `0` usan esos valores |
 | `TRUSTED_PROXIES` | Proxies de confianza (IP o subred). Dentro de Docker la fija Compose con `DOCKER_SUBNET`; vacía, no se confía en ninguno. Ver §3, "IP de cada dispositivo" |
 | `SEED_PRINT_CREDENTIALS` | `true` solo en desarrollo; junto con `APP_ENV=local` habilita `DevelopmentSeeder` |
 | `L5_SWAGGER_ENABLED` | `true` en desarrollo. Con `false` no existen `/api/documentation`, `/docs` ni sus recursos (404); Compose lo fuerza a `false` en `evento` |
@@ -170,7 +170,7 @@ En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímer
 5. Respaldo de la base cada pocos minutos a un USB (`make backup` programado) y laptop de reserva con la misma instalación. Probar `make restore` antes del evento.
 6. UPS para el servidor y el router.
 7. Reloj del servidor correcto (se usa en folios, bitácora y reportes).
-8. Verificar que el servidor ve la IP de cada tableta: entrar desde dos tabletas y revisar la columna `ip` de la bitácora (`acceso.login_exitoso`). Si todas salen con la IP de la puerta de enlace de Docker (`172.30.0.1` con la subred por defecto), el límite por IP de `/auth/login` lo comparten todas: subir `LOGIN_LIMITE_POR_MINUTO` o usar un servidor Linux, donde Docker conserva la IP de origen. La subred de Docker (`DOCKER_SUBNET`) no debe coincidir con la de la red del evento.
+8. Verificar qué IP ve el servidor de cada tableta: entrar desde dos tabletas y revisar la columna `ip` de la bitácora (`acceso.login_exitoso`). **Con Docker Desktop (Windows o macOS) las tabletas pueden compartir IP:** todas llegan con la de la puerta de enlace de Docker (`172.30.0.1` con la subred por defecto). Entonces comparten el tope por IP de `/auth/login` (`LOGIN_LIMITE_POR_MINUTO_IP`, 60 por minuto; el de IP y usuario sigue separando a cada usuario), y la columna `ip` de la bitácora no distingue una tableta de otra: **la trazabilidad por IP depende del servidor**. En un servidor Linux, Docker conserva la IP de origen. La subred de Docker (`DOCKER_SUBNET`) no debe coincidir con la de la red del evento.
 
 ## 9. Problemas comunes
 | Síntoma | Causa probable |

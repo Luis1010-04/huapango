@@ -12,7 +12,7 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 - Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`. La clave es única **por capturador** (la base guarda `(registrada_por, idempotency_key)`): la de otro capturador nunca devuelve una pareja ajena.
 - Las parejas se identifican por **folio** en las rutas (`/parejas/{folio}`); el `uuid` de la base es interno.
 - Listas con paginación: `page`, `per_page` (máx. 100) y bloque `meta`.
-- Límite de peticiones: estricto en `/auth/login` (10 por minuto por IP, `LOGIN_LIMITE_POR_MINUTO`, además del bloqueo por usuario), estándar en el resto (120 por minuto por usuario autenticado; por IP si no trae token). Superarlo da `429 demasiadas_peticiones` con `Retry-After`. La IP es la del dispositivo, no la del proxy ([`ENTORNO.md`](ENTORNO.md) §3).
+- Límite de peticiones: estricto en `/auth/login` (10 por minuto por IP y usuario, `LOGIN_LIMITE_POR_MINUTO`, y 60 por minuto por IP con cualquier usuario, `LOGIN_LIMITE_POR_MINUTO_IP`; además del bloqueo por usuario), estándar en el resto (120 por minuto por usuario autenticado; por IP si no trae token). Superarlo da `429 demasiadas_peticiones` con `Retry-After`. La IP es la del dispositivo, no la del proxy ([`ENTORNO.md`](ENTORNO.md) §3).
 
 ## 2. Códigos de estado
 `200`, `201`, `204`, `401` sin token (o token caducado, revocado o de un usuario inactivo), `403` sin permiso, `404` no existe o es de otra mesa, `405` método no permitido, `409` conflicto (idempotencia, estado no permite la acción), `422` validación, `429` demasiadas peticiones o acceso bloqueado por intentos fallidos, `500` error interno (sin detalles salvo con `APP_DEBUG=true`).
@@ -50,7 +50,7 @@ Otros, poco frecuentes: `peticion_invalida` (400), `contenido_demasiado_grande` 
 - Habilidades del token: las de `Rol::habilidades()` (§6).
 - `401 credenciales_invalidas` ("Usuario o PIN incorrectos."): la **misma respuesta** para usuario inexistente, usuario inactivo y PIN incorrecto, con el mismo tiempo mínimo de respuesta (0.5 s), para no revelar qué usuarios existen.
 - **Bloqueo por intentos:** al llegar a `LOGIN_MAX_INTENTOS` (5) fallos seguidos, el usuario queda bloqueado `LOGIN_BLOQUEO_MINUTOS` (15): `429 acceso_bloqueado` con `Retry-After` en segundos, también si el PIN es correcto. Los intentos durante el bloqueo no cuentan. Al vencer, el usuario recupera sus intentos; entrar bien reinicia el contador. Los usuarios que no existen se "bloquean" igual (contador en caché), para que el 429 tampoco revele cuáles existen. Para quitar un bloqueo antes: `make desbloquear USUARIO=<username> [MOTIVO="..."]` (comando `usuarios:desbloquear`); el endpoint para ADT/ENC es una tarea posterior.
-- Límite por IP: `429 demasiadas_peticiones` (§1).
+- Límites de peticiones (por IP y usuario, y por IP): `429 demasiadas_peticiones` (§1).
 
 **`POST /auth/logout`** (implementado): `204`. Revoca solo el token con el que llegó la petición.
 

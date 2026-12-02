@@ -66,8 +66,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Bloqueo por intentos fallidos (`LOGIN_MAX_INTENTOS=5`, `LOGIN_BLOQUEO_MINUTOS=15`) con
   `users.intentos_fallidos` y `bloqueado_hasta`: `429 acceso_bloqueado` con `Retry-After`. Entrar bien
   reinicia el contador. Comando `usuarios:desbloquear` y objetivo `make desbloquear USUARIO=... [MOTIVO=...]`.
-- Límite de peticiones: 10 por minuto por IP en `/auth/login` (`LOGIN_LIMITE_POR_MINUTO`) y 120 por minuto
-  por usuario en el resto del API.
+- Límite de peticiones en `/auth/login`: 10 por minuto por IP y usuario (`LOGIN_LIMITE_POR_MINUTO`) y 60 por
+  minuto por IP con cualquier usuario (`LOGIN_LIMITE_POR_MINUTO_IP`); 120 por minuto por usuario en el resto
+  del API.
 - Autorización: tabla central de permisos (`App\Domain\Acceso\MatrizPermisos`, la matriz del SRS §7 celda
   por celda), un Gate por permiso y middleware `permiso` (`ExigirPermiso::para(Modulo, Accion)`) que exige
   además la habilidad del token. Prueba que compara la tabla con el SRS y otra que exige token y permiso en

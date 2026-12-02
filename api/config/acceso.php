@@ -19,9 +19,14 @@ return [
     'bloqueo_minutos' => (int) (env('LOGIN_BLOQUEO_MINUTOS') ?: 15),
 
     /*
-     * Peticiones a /auth/login por minuto desde una misma IP, además del bloqueo por usuario.
+     * Peticiones a /auth/login por minuto, además del bloqueo por usuario:
+     * - login_por_minuto: desde una misma IP con un mismo usuario (frena probar PIN contra una cuenta).
+     * - login_por_minuto_ip: desde una misma IP con cualquier usuario, más alto (frena probar muchos
+     *   usuarios). Con Docker Desktop todas las tabletas pueden llegar con la misma IP y compartirlo
+     *   (docs/ENTORNO.md §8).
      */
     'login_por_minuto' => (int) (env('LOGIN_LIMITE_POR_MINUTO') ?: 10),
+    'login_por_minuto_ip' => (int) (env('LOGIN_LIMITE_POR_MINUTO_IP') ?: 60),
 
     /*
      * Peticiones por minuto al resto del API, por usuario autenticado (por IP si no trae token).
