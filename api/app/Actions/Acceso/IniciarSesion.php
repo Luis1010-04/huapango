@@ -31,6 +31,13 @@ use Illuminate\Support\Timebox;
  *
  * El contador se escribe en la misma transacción que la bitácora, con la fila del usuario bloqueada
  * (FOR UPDATE): dos intentos simultáneos no pierden la cuenta.
+ *
+ * Además, cada intento toma al empezar la transacción un bloqueo consultivo por usuario
+ * (pg_advisory_xact_lock), exista o no. Así los dos caminos se comportan igual con peticiones
+ * simultáneas: se atienden de uno en uno, con el bcrypt (real o señuelo) dentro de la sección
+ * crítica, y el tiempo de respuesta no revela si el usuario existe. También vuelve atómico el
+ * contador en caché del usuario inexistente: con CACHE_STORE=database se lee y se escribe en la
+ * misma transacción.
  */
 final class IniciarSesion
 {
@@ -47,8 +54,14 @@ final class IniciarSesion
      */
     public function handle(string $username, string $pin, string $dispositivo, ?string $ip): SesionIniciada
     {
+        // Como lo guarda la base (users_username_check): la llave del bloqueo no depende de mayúsculas.
+        $username = Str::lower(trim($username));
+
         return (new Timebox)->call(function (Timebox $timebox) use ($username, $pin, $dispositivo, $ip): SesionIniciada {
             $resultado = DB::transaction(function () use ($username, $pin, $dispositivo, $ip): SesionIniciada|ProblemaHttp {
+                // Primero el bloqueo por usuario (exista o no); se suelta al terminar la transacción.
+                DB::select("SELECT pg_advisory_xact_lock(hashtext('login:' || ?))", [$username]);
+
                 $ahora = now()->toImmutable();
                 $usuario = User::query()->where('username', $username)->lockForUpdate()->first();
 

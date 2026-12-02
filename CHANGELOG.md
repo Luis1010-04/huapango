@@ -131,6 +131,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   de cookies y CSRF de SPA, y sin la ruta `/sanctum/csrf-cookie` (404).
 - Login sin enumeración de usuarios: misma respuesta (`401 credenciales_invalidas`) y mismo tiempo mínimo
   para usuario inexistente, inactivo o PIN incorrecto; los usuarios inexistentes también se "bloquean".
+- Los intentos de login contra un mismo usuario se atienden de uno en uno, exista o no (bloqueo consultivo
+  `pg_advisory_xact_lock` por usuario, con el bcrypt real o señuelo dentro): el contador del usuario
+  inexistente ya no pierde fallos con peticiones simultáneas, y con peticiones simultáneas el tiempo de
+  respuesta tampoco revela si el usuario existe. Pruebas con procesos en paralelo en `tests/Concurrencia`.
 - El token de un usuario inactivo deja de servir de inmediato (una sola regla en
   `Sanctum::authenticateAccessTokensUsing`, preparada para una caducidad por rol).
 - El comodín `*` de Sanctum no concede habilidades en el middleware `permiso`.
