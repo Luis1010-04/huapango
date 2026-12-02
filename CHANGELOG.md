@@ -132,6 +132,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - CI: corre en todo PR hacia `main` y `develop` y en push a esas ramas (antes, solo con cambios en `api/**`).
   Las actions de terceros se fijan por SHA de commit.
 - Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false` en Compose).
+- `docs/ENTORNO.md` §8: lista de verificación de la red del evento (Wi-Fi exclusivo del personal, WPA2/WPA3,
+  clave limitada y red aparte para el público) y el sistema operativo del servidor como decisión pendiente.
 
 ### Security
 

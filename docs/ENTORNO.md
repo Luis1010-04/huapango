@@ -172,6 +172,15 @@ En CI **no se imprimen secretos ni credenciales**; la base de pruebas es efímer
 6. UPS para el servidor y el router.
 7. Reloj del servidor correcto (se usa en folios, bitácora y reportes).
 8. Verificar qué IP ve el servidor de cada tableta: entrar desde dos tabletas y revisar la columna `ip` de la bitácora (`acceso.login_exitoso`). **Con Docker Desktop (Windows o macOS) las tabletas pueden compartir IP:** todas llegan con la de la puerta de enlace de Docker (`172.30.0.1` con la subred por defecto). Entonces comparten el tope por IP de `/auth/login` (`LOGIN_LIMITE_POR_MINUTO_IP`, 60 por minuto; el de IP y usuario sigue separando a cada usuario), y la columna `ip` de la bitácora no distingue una tableta de otra: **la trazabilidad por IP depende del servidor**. En un servidor Linux, Docker conserva la IP de origen. La subred de Docker (`DOCKER_SUBNET`) no debe coincidir con la de la red del evento.
+9. **Sistema operativo del servidor: decisión pendiente.** Windows con Docker Desktop (como en desarrollo) o Linux. Afecta los puntos 4 y 8: con Linux no hace falta Docker Desktop y la bitácora distingue la IP de cada tableta. Se decide antes del evento y se registra en un ADR.
+
+### Red del evento: lista de verificación
+El MVP usa HTTP dentro de una red cerrada (HTTPS queda como mejora, ver `.ai/guidelines/api-seguridad.md`): la seguridad de la red es parte de la del sistema.
+- [ ] Wi-Fi **exclusivo del personal**: solo el servidor y los dispositivos del equipo (tabletas de captura, jurado, caja). Ningún dispositivo del público se conecta a esta red.
+- [ ] Cifrado **WPA2 o WPA3**; nunca una red abierta.
+- [ ] **Clave limitada**: solo la tiene el personal que la necesita; no se publica ni se deja a la vista.
+- [ ] **Red aparte para el público** (otro nombre de red o un router distinto), sin acceso a la red del personal ni al servidor.
+- [ ] La subred de la red del personal no coincide con `DOCKER_SUBNET` (punto 8).
 
 ## 9. Problemas comunes
 | Síntoma | Causa probable |
