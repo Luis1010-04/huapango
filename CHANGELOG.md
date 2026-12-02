@@ -148,3 +148,6 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Nginx reemplaza los `X-Forwarded-*` del cliente: nadie puede inventar su IP para saltarse los límites ni
   ensuciar la bitácora.
 - La bitácora nunca guarda el PIN ni el token.
+- Sin rutas `storage/{path}` (GET ni PUT): el disco `local` ya no sirve archivos (`serve` en `false`, RN-07).
+  La prueba de rutas recorre todas las rutas registradas, con una lista blanca (método y URI) de las que no
+  son del API, y exige que ninguna ruta del API excluya middleware.
