@@ -128,6 +128,12 @@ Se escribe solo con `App\Actions\Bitacora\RegistrarEnBitacora`. `user_id` es qui
 
 Todos los eventos de acceso llevan además **`despues.origen`**: `api` si vienen de una petición al API (login, logout) o `consola` si vienen de un comando (`usuarios:desbloquear`). Va dentro de `despues`, sin columna propia; si el evento no tenía `despues`, queda `{"origen": "api"}`. Lo agrega `RegistrarEnBitacora` con su parámetro `origen` (`App\Enums\OrigenEvento`).
 
+Eventos de la inscripción (`App\Enums\EventoInscripcion`), con `entidad = 'parejas'` y el `concurso_id` de la pareja:
+
+| `accion` | `user_id` | `entidad_id` | Además |
+|---|---|---|---|
+| `inscripcion.pareja_registrada` | el capturador | la pareja | `despues`: `folio`, `numero_tarjeta`, `estilo`, `categoria`, `categoria_calculada`, `categoria_origen`, `estado_inscripcion` y `origen`; `motivo`: la observación si el capturador cambió la categoría. Sin nombres ni edades (datos personales) |
+
 Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podría ser un PIN tecleado en el campo equivocado).
 
 ## 5. Estados de la inscripción

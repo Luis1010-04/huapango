@@ -28,7 +28,11 @@ Valores de `codigo` (estables; el cliente decide por ellos, no por el texto):
 | `no_encontrado` | 404 | El recurso o la ruta no existen |
 | `metodo_no_permitido` | 405 | La ruta no acepta el método |
 | `conflicto` | 409 | Genérico; los endpoints que lo usen definirán códigos más precisos |
+| `idempotencia_en_conflicto` | 409 | Alta: la `Idempotency-Key` ya se usó, con este capturador, para una pareja con otros datos |
 | `validacion` | 422 | Datos inválidos; detalle en `errores` |
+| `edad_fuera_de_rango` | 422 | Alta o previsualización: un integrante no cae en ninguna categoría (menor de 6); `errores` dice cuál |
+| `tarjeta_inexistente` | 422 | Alta: el número de tarjeta no existe en el concurso (`errores.numero_tarjeta`) |
+| `tarjeta_ocupada` | 422 | Alta: una pareja activa ya tiene esa tarjeta (`errores.numero_tarjeta`) |
 | `demasiadas_peticiones` | 429 | Límite de peticiones superado (`Retry-After`) |
 | `acceso_bloqueado` | 429 | Login: demasiados intentos fallidos seguidos (`Retry-After`) |
 | `error_interno` | 500 | Falla inesperada |
@@ -78,7 +82,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 | Método | Ruta | Rol | Permiso | Descripción |
 |---|---|---|---|---|
 | POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | (implementado) **No guarda.** Calcula categoría, promedio, diferencia y avisos con los mismos datos del alta (§4.1). Hoy recibe solo las edades; la tarjeta se valida en el alta (T7). |
-| POST | `/parejas` | Capturador | `inscripciones.crear` | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
+| POST | `/parejas` | Capturador | `inscripciones.crear` | (implementado) Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos` (§4). |
 | GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
 | GET | `/parejas/{folio}` | Capturador | `inscripciones.ver` | Detalle. |
 | PATCH | `/parejas/{folio}` | Capturador | `inscripciones.editar` | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
@@ -89,7 +93,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 
 Fuera del ciclo: inactivar o reactivar parejas, importar el pre-registro, caja, bloques, calificaciones.
 
-## 4. Alta de pareja (`POST /parejas`)
+## 4. Alta de pareja (`POST /parejas`, implementada)
 Campos:
 - `estilo` (clave del catálogo).
 - `integrantes` (exactamente 2): `nombres`, `apellido_paterno`, `apellido_materno` (opcional), `edad`, `documentos` (`acta`, `curp`, `ine`, `foto`, `hoja_preregistro`, todos booleanos), `firma_tutor` (booleano).
@@ -104,6 +108,14 @@ Reglas:
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
 **Avisos posibles:** `categoria_del_mayor` (la categoría del promedio es otra; se tomó la del integrante mayor, RF-INS-06), `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa` ("Esta pareja corresponde a Adulto, llévala a la mesa Adulto", RF-INS-07), `tarjeta_fuera_de_rango`.
+
+Detalles de la implementación:
+- **Formato:** `edad` y `numero_tarjeta` son enteros (no texto). `documentos` (cada marca) y `firma_tutor` son `true` o `false`; omitidos valen `false` (se completan al verificar documentos). `telefono` acepta números, espacios, `+`, guiones y paréntesis. El estilo y `categoria_manual` deben estar activos en el catálogo del concurso de la mesa.
+- **Respuesta `201`:** `{"data": {pareja}, "avisos": [...]}`. La pareja (`folio`, `estado_inscripcion`, `estilo`, `categoria`, `categoria_calculada`, `categoria_origen`, `categoria_observacion`, `promedio_edad`, `diferencia_edad`, `numero_tarjeta`, `mesa`, `municipio`, `grupo`, `telefono`, `observaciones`, `integrantes` con su categoría por edad y documentos, `registrada_at`) queda `registrada` y `activa`, con `origen_registro = mesa`.
+- **`Idempotency-Key` (opcional, UUID):** la misma clave del mismo capturador con los mismos datos responde `200` con la pareja ya registrada, sin crear otra ni escribir bitácora; con otros datos, `409 idempotencia_en_conflicto`.
+- **Tarjeta:** la fila se bloquea (`FOR UPDATE`) durante el alta: con dos altas simultáneas del mismo número, solo una gana (prueba de concurrencia). Un número de la reserva central se trata, por ahora, como fuera del rango de la mesa (aviso); la regla de que solo la asigna ENC sigue pendiente.
+- **`nombre_duplicado`:** un integrante cuyo nombre normalizado (sin acentos ni mayúsculas) coincide con el de un integrante de otra pareja activa del concurso, en cualquier mesa. El aviso no revela datos de la otra pareja.
+- **Bitácora:** `inscripcion.pareja_registrada` (ver [`DATABASE.md`](DATABASE.md) §4).
 
 ### 4.1 Previsualización (`POST /parejas/previsualizacion`, implementada)
 **No guarda nada.** Recibe la misma forma que el alta; hoy solo usa `integrantes` (exactamente 2) con su `edad` (entero de 0 a 120, no texto). La validación de la tarjeta y los demás campos llegan con el alta (T7).

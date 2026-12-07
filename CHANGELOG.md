@@ -99,6 +99,12 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `POST /api/v1/parejas/previsualizacion` (capturador, `inscripciones.crear`): calcula la categoría con las del
   concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante.
 - Los errores propios del API pueden traer `errores` por campo, como la validación.
+- `POST /api/v1/parejas` (capturador, `inscripciones.crear`): alta de la pareja en su mesa con sus dos
+  integrantes, la tarjeta (bloqueada `FOR UPDATE`; `422 tarjeta_inexistente` o `tarjeta_ocupada`), el folio y la
+  bitácora (`inscripcion.pareja_registrada`), en una transacción. Categoría manual con observación obligatoria
+  (CA-03). Avisos `tarjeta_fuera_de_rango` y `nombre_duplicado`, además de los de la categoría.
+  `Idempotency-Key` opcional: la misma clave con los mismos datos devuelve la pareja ya registrada (200); con
+  otros, `409 idempotencia_en_conflicto`. Prueba de concurrencia: 6 altas simultáneas con la misma tarjeta, gana una.
 
 ### Changed
 
