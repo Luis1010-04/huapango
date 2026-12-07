@@ -37,4 +37,8 @@ Route::middleware('auth:sanctum')->prefix('parejas')->name('parejas.')->group(fu
     Route::post('previsualizacion', [ParejaController::class, 'previsualizar'])
         ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear))
         ->name('previsualizacion');
+
+    Route::post('/', [ParejaController::class, 'registrar'])
+        ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear))
+        ->name('registrar');
 });

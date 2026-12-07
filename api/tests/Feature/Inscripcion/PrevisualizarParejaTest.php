@@ -10,37 +10,8 @@ use Illuminate\Testing\TestResponse;
 /*
  * POST /api/v1/parejas/previsualizacion (docs/API.md §3 y §4): solo el capturador, con
  * inscripciones.crear y la habilidad registro:escribir. Calcula la categoría con las del concurso de
- * su mesa y no guarda nada.
+ * su mesa y no guarda nada. El concurso de prueba lo arma mesasDeUnConcurso2027() (tests/Pest.php).
  */
-
-/**
- * Concurso con las categorías de 2027 (Infantil 6–12, Juvenil 13–17, Adulto 18+), diferencia máxima
- * de 4 años y una mesa por categoría. Devuelve las mesas por clave de categoría.
- *
- * @return array<string, Mesa>
- */
-function mesasDeUnConcurso2027(): array
-{
-    $concurso = Concurso::factory()->create(['diferencia_edad_maxima' => 4]);
-    $mesas = [];
-
-    foreach ([
-        ['infantil', 'Infantil', 6, 12, 1, 250],
-        ['juvenil', 'Juvenil', 13, 17, 251, 500],
-        ['adulto', 'Adulto', 18, null, 501, 750],
-    ] as $orden => [$clave, $nombre, $edadMin, $edadMax, $desde, $hasta]) {
-        $categoria = Categoria::factory()->create([
-            'concurso_id' => $concurso->id, 'clave' => $clave, 'nombre' => $nombre,
-            'edad_min' => $edadMin, 'edad_max' => $edadMax, 'orden' => $orden + 1,
-        ]);
-        $mesas[$clave] = Mesa::factory()->create([
-            'concurso_id' => $concurso->id, 'categoria_id' => $categoria->id,
-            'nombre' => "Mesa {$nombre}", 'tarjeta_desde' => $desde, 'tarjeta_hasta' => $hasta,
-        ]);
-    }
-
-    return $mesas;
-}
 
 /**
  * POST /parejas/previsualizacion con el token del usuario (habilidades de su rol, o las dadas).

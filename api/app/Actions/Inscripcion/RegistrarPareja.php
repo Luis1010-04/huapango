@@ -1,0 +1,319 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Inscripcion;
+
+use App\Actions\Bitacora\RegistrarEnBitacora;
+use App\Domain\Inscripcion\Aviso;
+use App\Domain\Inscripcion\ResultadoCategoria;
+use App\Enums\AvisoInscripcion;
+use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoPareja;
+use App\Enums\EventoInscripcion;
+use App\Enums\OrigenCategoria;
+use App\Enums\OrigenEvento;
+use App\Enums\OrigenRegistro;
+use App\Exceptions\Inscripcion\EdadFueraDeRango;
+use App\Exceptions\Inscripcion\IdempotenciaEnConflicto;
+use App\Exceptions\Inscripcion\TarjetaNoDisponible;
+use App\Models\Categoria;
+use App\Models\Concurso;
+use App\Models\Estilo;
+use App\Models\Integrante;
+use App\Models\Pareja;
+use App\Models\Tarjeta;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+/**
+ * Alta de una pareja en la mesa del capturador (POST /parejas, docs/API.md §4), todo en una
+ * transacción:
+ *
+ * 1. Categoría con la regla del dominio (PrevisualizarPareja): menor de la edad mínima → 422.
+ * 2. Categoría manual opcional, con observación obligatoria (RF-INS-08): origen "capturador".
+ * 3. Tarjeta: la fila se bloquea (FOR UPDATE) para que dos altas con el mismo número se atiendan de
+ *    una en una; inexistente u ocupada por una pareja activa → 422. Fuera del rango de la mesa: aviso.
+ * 4. Folio (GenerarFolio), pareja, sus dos integrantes y la bitácora.
+ *
+ * Con Idempotency-Key, la misma clave del mismo capturador con los mismos datos devuelve la pareja ya
+ * registrada sin crear otra; con otros datos, 409. Los avisos se calculan igual en los dos casos.
+ */
+final class RegistrarPareja
+{
+    public function __construct(
+        private readonly PrevisualizarPareja $previsualizarPareja,
+        private readonly GenerarFolio $generarFolio,
+        private readonly RegistrarEnBitacora $bitacora,
+    ) {}
+
+    /**
+     * @throws AuthorizationException si el usuario no tiene mesa
+     * @throws EdadFueraDeRango
+     * @throws TarjetaNoDisponible
+     * @throws IdempotenciaEnConflicto
+     */
+    public function handle(User $capturador, DatosAltaPareja $datos, ?string $idempotencyKey, ?string $ip, ?string $dispositivo): ParejaRegistrada
+    {
+        return DB::transaction(function () use ($capturador, $datos, $idempotencyKey, $ip, $dispositivo): ParejaRegistrada {
+            if ($idempotencyKey !== null) {
+                // Dos reintentos simultáneos con la misma clave se atienden de uno en uno.
+                DB::select("SELECT pg_advisory_xact_lock(hashtext('alta-pareja:' || ? || ':' || ?))", [$capturador->id, $idempotencyKey]);
+
+                $anterior = Pareja::query()
+                    ->where('registrada_por', $capturador->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->first();
+
+                if ($anterior !== null) {
+                    return $this->repetir($capturador, $anterior, $datos);
+                }
+            }
+
+            return $this->registrar($capturador, $datos, $idempotencyKey, $ip, $dispositivo);
+        });
+    }
+
+    private function registrar(User $capturador, DatosAltaPareja $datos, ?string $idempotencyKey, ?string $ip, ?string $dispositivo): ParejaRegistrada
+    {
+        [$integrante1, $integrante2] = $datos->integrantes;
+        $resultado = $this->previsualizarPareja->handle($capturador, $integrante1->edad, $integrante2->edad);
+
+        $mesa = $capturador->mesa()->firstOrFail();
+        $concurso = Concurso::query()->findOrFail($mesa->concurso_id);
+        $categorias = Categoria::query()->where('concurso_id', $concurso->id)->get()->keyBy('clave');
+        $estilo = Estilo::query()
+            ->where('concurso_id', $concurso->id)
+            ->where('clave', $datos->estilo)
+            ->where('activo', true)
+            ->firstOrFail();
+
+        $calculada = $this->categoria($categorias->get($resultado->categoria->clave ?? ''));
+        $vigente = $datos->categoriaManual === null ? $calculada : $this->categoria($categorias->get($datos->categoriaManual));
+        $tarjeta = $this->tarjetaLibre($concurso, $datos->numeroTarjeta);
+
+        try {
+            $pareja = Pareja::query()->create([
+                'concurso_id' => $concurso->id,
+                'estilo_id' => $estilo->id,
+                'folio' => $this->generarFolio->handle($concurso),
+                'tarjeta_id' => $tarjeta->id,
+                'mesa_id' => $mesa->id,
+                'categoria_id' => $vigente->id,
+                'categoria_calculada_id' => $calculada->id,
+                'categoria_origen' => $datos->categoriaManual === null ? OrigenCategoria::Sistema : OrigenCategoria::Capturador,
+                'categoria_observacion' => $datos->categoriaManual === null ? null : $datos->categoriaObservacion,
+                'promedio_edad' => $resultado->promedio,
+                'diferencia_edad' => $resultado->diferencia,
+                'municipio' => $datos->municipio,
+                'grupo' => $datos->grupo,
+                'telefono' => $datos->telefono,
+                'observaciones' => $datos->observaciones,
+                'origen_registro' => OrigenRegistro::Mesa,
+                'estado_inscripcion' => EstadoInscripcion::Registrada,
+                'estado' => EstadoPareja::Activa,
+                'registrada_por' => $capturador->id,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+        } catch (QueryException $e) {
+            // Defensa: el índice único parcial de la tarjeta activa ganó a otra alta simultánea.
+            if (str_contains($e->getMessage(), 'parejas_tarjeta_activa_unique')) {
+                throw TarjetaNoDisponible::ocupada($datos->numeroTarjeta);
+            }
+
+            throw $e;
+        }
+
+        foreach ($datos->integrantes as $posicion => $integrante) {
+            $categoriaPropia = $resultado->categoriasDeIntegrantes[$posicion];
+
+            Integrante::query()->create([
+                'concurso_id' => $concurso->id,
+                'pareja_id' => $pareja->id,
+                'posicion' => $posicion + 1,
+                'nombres' => $integrante->nombres,
+                'apellido_paterno' => $integrante->apellidoPaterno,
+                'apellido_materno' => $integrante->apellidoMaterno,
+                'edad' => $integrante->edad,
+                'categoria_edad_id' => $this->categoria($categorias->get($categoriaPropia->clave ?? ''))->id,
+                'doc_acta' => $integrante->docActa,
+                'doc_curp' => $integrante->docCurp,
+                'doc_ine' => $integrante->docIne,
+                'doc_foto' => $integrante->docFoto,
+                'doc_hoja_preregistro' => $integrante->docHojaPreregistro,
+                'firma_tutor' => $integrante->firmaTutor,
+            ]);
+        }
+
+        $this->bitacora->handle(
+            accion: EventoInscripcion::ParejaRegistrada->value,
+            entidad: 'parejas',
+            entidadId: $pareja->id,
+            usuario: $capturador,
+            despues: [
+                'folio' => $pareja->folio,
+                'numero_tarjeta' => $tarjeta->numero,
+                'estilo' => $estilo->clave,
+                'categoria' => $vigente->clave,
+                'categoria_calculada' => $calculada->clave,
+                'categoria_origen' => $pareja->categoria_origen->value,
+                'estado_inscripcion' => EstadoInscripcion::Registrada->value,
+            ],
+            motivo: $pareja->categoria_observacion,
+            ip: $ip,
+            dispositivo: $dispositivo,
+            concursoId: $concurso->id,
+            origen: OrigenEvento::Api,
+        );
+
+        return new ParejaRegistrada($this->conRelaciones($pareja), $this->avisos($pareja, $resultado), repetida: false);
+    }
+
+    /**
+     * La misma clave con los mismos datos devuelve la pareja ya registrada; con otros datos, 409.
+     */
+    private function repetir(User $capturador, Pareja $anterior, DatosAltaPareja $datos): ParejaRegistrada
+    {
+        $anterior = $this->conRelaciones($anterior);
+
+        if ($this->datosGuardados($anterior) !== $this->datosRecibidos($datos)) {
+            throw new IdempotenciaEnConflicto;
+        }
+
+        [$integrante1, $integrante2] = $datos->integrantes;
+        $resultado = $this->previsualizarPareja->handle($capturador, $integrante1->edad, $integrante2->edad);
+
+        return new ParejaRegistrada($anterior, $this->avisos($anterior, $resultado), repetida: true);
+    }
+
+    /**
+     * La tarjeta del número, bloqueada, si existe en el concurso y ninguna pareja activa la tiene.
+     *
+     * @throws TarjetaNoDisponible
+     */
+    private function tarjetaLibre(Concurso $concurso, int $numero): Tarjeta
+    {
+        $tarjeta = Tarjeta::query()
+            ->where('concurso_id', $concurso->id)
+            ->where('numero', $numero)
+            ->lockForUpdate()
+            ->first();
+
+        if ($tarjeta === null) {
+            throw TarjetaNoDisponible::inexistente($numero);
+        }
+
+        $ocupada = Pareja::query()
+            ->where('tarjeta_id', $tarjeta->id)
+            ->where('estado', EstadoPareja::Activa)
+            ->exists();
+
+        if ($ocupada) {
+            throw TarjetaNoDisponible::ocupada($numero);
+        }
+
+        return $tarjeta;
+    }
+
+    /**
+     * Avisos de la pareja ya guardada: los de la categoría, la tarjeta fuera del rango de su mesa y
+     * los integrantes que se llaman igual que otro de una pareja activa del concurso (cualquier mesa).
+     *
+     * @return list<Aviso>
+     */
+    private function avisos(Pareja $pareja, ResultadoCategoria $resultado): array
+    {
+        $pareja = $this->conRelaciones($pareja);
+        $avisos = $resultado->avisos;
+        $tarjeta = $pareja->tarjeta;
+        $mesa = $pareja->mesa;
+
+        if ($tarjeta !== null && $mesa !== null && $tarjeta->mesa_id !== $mesa->id) {
+            $avisos[] = new Aviso(
+                AvisoInscripcion::TarjetaFueraDeRango,
+                "La tarjeta {$tarjeta->numero} no es del rango de {$mesa->nombre} ({$mesa->tarjeta_desde} a {$mesa->tarjeta_hasta}); confirma el número.",
+            );
+        }
+
+        foreach ($pareja->integrantes as $integrante) {
+            $duplicado = Integrante::query()
+                ->where('concurso_id', $pareja->concurso_id)
+                ->where('pareja_id', '<>', $pareja->id)
+                ->where('nombre_norm', $integrante->nombre_norm)
+                ->whereHas('pareja', static fn ($pareja) => $pareja->where('estado', EstadoPareja::Activa))
+                ->exists();
+
+            if ($duplicado) {
+                $nombre = trim("{$integrante->nombres} {$integrante->apellido_paterno} {$integrante->apellido_materno}");
+                $avisos[] = new Aviso(
+                    AvisoInscripcion::NombreDuplicado,
+                    "{$nombre} ya está inscrito en otra pareja; revisa que no sea la misma persona.",
+                );
+            }
+        }
+
+        return $avisos;
+    }
+
+    private function conRelaciones(Pareja $pareja): Pareja
+    {
+        return $pareja->loadMissing(['estilo', 'categoria', 'categoriaCalculada', 'tarjeta', 'mesa', 'integrantes.categoriaEdad']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosGuardados(Pareja $pareja): array
+    {
+        $manual = $pareja->categoria_origen === OrigenCategoria::Capturador;
+
+        return [
+            'estilo' => $pareja->estilo?->clave,
+            'numero_tarjeta' => $pareja->tarjeta?->numero,
+            'municipio' => $pareja->municipio,
+            'grupo' => $pareja->grupo,
+            'telefono' => $pareja->telefono,
+            'observaciones' => $pareja->observaciones,
+            'categoria_manual' => $manual ? $pareja->categoria?->clave : null,
+            'categoria_observacion' => $manual ? $pareja->categoria_observacion : null,
+            'integrantes' => $pareja->integrantes->sortBy('posicion')->map(static fn (Integrante $integrante): array => [
+                $integrante->nombres, $integrante->apellido_paterno, $integrante->apellido_materno, $integrante->edad,
+                $integrante->doc_acta, $integrante->doc_curp, $integrante->doc_ine, $integrante->doc_foto,
+                $integrante->doc_hoja_preregistro, $integrante->firma_tutor,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosRecibidos(DatosAltaPareja $datos): array
+    {
+        return [
+            'estilo' => $datos->estilo,
+            'numero_tarjeta' => $datos->numeroTarjeta,
+            'municipio' => $datos->municipio,
+            'grupo' => $datos->grupo,
+            'telefono' => $datos->telefono,
+            'observaciones' => $datos->observaciones,
+            'categoria_manual' => $datos->categoriaManual,
+            'categoria_observacion' => $datos->categoriaManual === null ? null : $datos->categoriaObservacion,
+            'integrantes' => array_map(static fn (DatosIntegrante $integrante): array => [
+                $integrante->nombres, $integrante->apellidoPaterno, $integrante->apellidoMaterno, $integrante->edad,
+                $integrante->docActa, $integrante->docCurp, $integrante->docIne, $integrante->docFoto,
+                $integrante->docHojaPreregistro, $integrante->firmaTutor,
+            ], $datos->integrantes),
+        ];
+    }
+
+    /**
+     * La validación ya comprobó que la categoría existe en el concurso; si falta, es un error del sistema.
+     */
+    private function categoria(?Categoria $categoria): Categoria
+    {
+        return $categoria ?? throw new LogicException('La categoría calculada o elegida no existe en el concurso.');
+    }
+}
