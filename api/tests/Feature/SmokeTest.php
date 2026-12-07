@@ -28,9 +28,9 @@ it('trabaja en UTC y muestra en America/Mexico_City', function () {
         ->and(config('app.display_timezone'))->toBe('America/Mexico_City');
 });
 
-it('responde errores del API en JSON bajo /api/v1', function () {
+it('responde errores del API en application/problem+json bajo /api/v1', function () {
     $this->get('/api/v1/ruta-inexistente')
         ->assertNotFound()
-        ->assertHeader('Content-Type', 'application/json')
-        ->assertJsonStructure(['message']);
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJson(['status' => 404, 'codigo' => 'no_encontrado']);
 });

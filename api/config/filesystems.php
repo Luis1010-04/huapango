@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Sin rutas storage/{path} (GET ni PUT): el sistema no guarda ni sirve archivos de los
+            // participantes (RN-07: solo marcas de documentos recibidos, no copias).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

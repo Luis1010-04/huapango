@@ -59,6 +59,39 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `parejas_categoria_sistema_check`: con categoría de origen `sistema`, la vigente es la calculada.
 - Datasets de prueba para cada condición de las restricciones y para los bordes del catálogo (edades y
   números de tarjeta).
+- Acceso (`POST /api/v1/auth/login`, `POST /auth/logout`, `GET /auth/me`): usuario + PIN de 6 dígitos, un
+  token de Sanctum por dispositivo (`device_name`) con las habilidades del rol; volver a entrar desde el mismo
+  dispositivo reemplaza solo el token anterior de ese usuario. `me` devuelve usuario, rol, mesa (capturador)
+  y habilidades; `logout` revoca solo el token actual.
+- Bloqueo por intentos fallidos (`LOGIN_MAX_INTENTOS=5`, `LOGIN_BLOQUEO_MINUTOS=15`) con
+  `users.intentos_fallidos` y `bloqueado_hasta`: `429 acceso_bloqueado` con `Retry-After`. Entrar bien
+  reinicia el contador. Comando `usuarios:desbloquear` y objetivo
+  `make desbloquear USUARIO=... QUIEN=... MOTIVO=...`: exige el motivo y quién lo autoriza (ADT o ENC activo),
+  y los dos quedan en la bitácora.
+- Límite de peticiones en `/auth/login`: 10 por minuto por IP y usuario (`LOGIN_LIMITE_POR_MINUTO`) y 60 por
+  minuto por IP con cualquier usuario (`LOGIN_LIMITE_POR_MINUTO_IP`); 120 por minuto por usuario en el resto
+  del API.
+- Autorización: tabla central de permisos (`App\Domain\Acceso\MatrizPermisos`, la matriz del SRS §7 celda
+  por celda), un Gate por permiso y middleware `permiso` (`ExigirPermiso::para(Modulo, Accion)`) que exige
+  además la habilidad del token. Prueba que compara la tabla con el SRS y otra que exige token y permiso en
+  toda ruta nueva de `/api/v1`.
+- El capturador lee catálogos, su mesa, tarjetas y las parejas de su mesa con `registro:leer`
+  (`configuracion.ver` e `inscripciones.ver`); ENC, ORG, AUD y COB siguen recibiendo 403 en esas lecturas.
+- Pruebas de la capa del Gate: aunque el token traiga la habilidad, la tabla niega a JUR, MC y ADT las
+  lecturas de M03 y a JUR, MC, ORG, AUD, COB y ENC el alta de parejas (`403 sin_permiso` en
+  `application/problem+json`). Prueba unitaria: cada habilidad de un rol la exige un permiso que ese rol
+  tiene en la tabla.
+- Pruebas de la caducidad del token en el borde (sirve a las 11 h 59 min 59 s, 401 a las 12 h 00 min 01 s) y
+  del desbloqueo de punta a punta (bloqueo, `usuarios:desbloquear` y login 200 antes de los 15 minutos).
+- Errores del API en `application/problem+json` con `codigo` estable (`docs/API.md` §2).
+- Bitácora de acceso: login exitoso, login fallido (con motivo), bloqueo, desbloqueo y logout, con IP,
+  dispositivo y origen (`despues.origen`: `api` o `consola`, sin cambiar el esquema).
+- OpenAPI de los endpoints de acceso con el esquema bearer (botón Authorize) y esquemas compartidos
+  (`Problema`, `UsuarioActual`, `Sesion`, `Mesa`).
+- Subred fija para la red de Docker (`DOCKER_SUBNET`, `172.30.0.0/24`) y `TRUSTED_PROXIES`: Laravel solo
+  confía en `X-Forwarded-For`/`-Proto` desde esa red, y así `request()->ip()` es la IP del dispositivo.
+- `docs/` montado de solo lectura en el contenedor `app` (`/var/www/docs`) para las pruebas que leen el SRS;
+  un cambio en `docs/SRS.md` dispara la CI del API.
 
 ### Changed
 
@@ -76,6 +109,19 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   único entre parejas activas.
 - `API.md`: login, logout y me no piden habilidades; los roles distintos de capturador no tienen ninguna.
   Las parejas se identifican por folio; el `uuid` es interno.
+- `API.md` v0.3: detalle del acceso, tabla de códigos de error, autorización en dos capas y explícito que
+  ENC, ORG, AUD y COB reciben 403 en registro en este ciclo porque su token no trae habilidades. Cada
+  endpoint de catálogos y parejas indica el permiso que declara.
+- SRS v1.3, con una sección "Historial de cambios" que resume esta versión (rangos de tarjetas y reserva,
+  baja sin reasignación automática, matriz del capturador y "enlace" de la pantalla pública). `API.md` y
+  `DATABASE.md` lo citan como v1.3.
+- SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
+  edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
+- El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7; y en
+  `REQUERIMIENTOS.md`: rol pantalla pública, RF-PUB-01, modelo de datos y CA-37) y la entrada del glosario,
+  "Enlace de pantalla pública", para no confundirlo con el token de acceso.
+- Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
+- Recrear la red de Docker una vez por la subred fija: `make down && make up`.
 
 ### Fixed
 
@@ -86,9 +132,40 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - CI: corre en todo PR hacia `main` y `develop` y en push a esas ramas (antes, solo con cambios en `api/**`).
   Las actions de terceros se fijan por SHA de commit.
 - Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false` en Compose).
+- `docs/ENTORNO.md` §8: lista de verificación de la red del evento (Wi-Fi exclusivo del personal, WPA2/WPA3,
+  clave limitada y red aparte para el público) y el sistema operativo del servidor como decisión pendiente.
 
 ### Security
 
 - Los tokens de Sanctum caducan a las 12 horas; un valor vacío o 0 también usa 720 minutos.
 - Sanctum autentica solo por token Bearer: sin dominios *stateful* ni guard de sesión, sin el middleware
   de cookies y CSRF de SPA, y sin la ruta `/sanctum/csrf-cookie` (404).
+- Login sin enumeración de usuarios: misma respuesta (`401 credenciales_invalidas`) y mismo tiempo mínimo
+  para usuario inexistente, inactivo o PIN incorrecto; los usuarios inexistentes también se "bloquean".
+- Los intentos de login contra un mismo usuario se atienden de uno en uno, exista o no (bloqueo consultivo
+  `pg_advisory_xact_lock` por usuario, con el bcrypt real o señuelo dentro): el contador del usuario
+  inexistente ya no pierde fallos con peticiones simultáneas, y con peticiones simultáneas el tiempo de
+  respuesta tampoco revela si el usuario existe. Pruebas con procesos en paralelo en `tests/Concurrencia`.
+- El token de un usuario inactivo deja de servir de inmediato (una sola regla en
+  `Sanctum::authenticateAccessTokensUsing`, preparada para una caducidad por rol).
+- El comodín `*` de Sanctum no concede habilidades en el middleware `permiso`.
+- Un token con alguna habilidad que su rol no tiene (incluido el comodín `*`) no autentica: `401` desde
+  `ValidarTokenDeAcceso`, antes de llegar a la tabla de permisos.
+- Nginx reemplaza los `X-Forwarded-*` del cliente: nadie puede inventar su IP para saltarse los límites ni
+  ensuciar la bitácora.
+- La bitácora nunca guarda el PIN ni el token.
+- `usuarios:desbloquear` exige el motivo y quién lo autoriza (`--quien`, validado contra un administrador
+  técnico o encargado de evento activo); la bitácora guarda su `user_id`. `make desbloquear` pasa el usuario,
+  quién y el motivo como variables de entorno con su texto literal: un `$` o unas comillas en el motivo no se
+  interpretan ni rompen el comando.
+- Sin rutas `storage/{path}` (GET ni PUT): el disco `local` ya no sirve archivos (`serve` en `false`, RN-07).
+  La prueba de rutas recorre todas las rutas registradas, con una lista blanca (método y URI) de las que no
+  son del API, y exige que ninguna ruta del API excluya middleware.
+- CORS cerrado por defecto (`config/cors.php` publicado): antes, sin publicarlo, el framework aceptaba
+  cualquier origen y cabecera en `api/*`. Ahora solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguna
+  ruta con CORS), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin
+  credenciales y exponiendo `Retry-After`.
+- `device_name` del login solo acepta letras sin acentos, números, espacios, punto, guion y guion bajo (de 1
+  a 100): nada de caracteres de control, saltos de línea ni símbolos en la bitácora.
+- Todas las respuestas del login, también los errores y el `429`, llevan `Cache-Control: no-store`
+  (middleware `SinCache`, por fuera de los límites de peticiones). Todo `401` lleva `WWW-Authenticate: Bearer`.

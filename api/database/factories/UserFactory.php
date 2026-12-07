@@ -46,6 +46,14 @@ class UserFactory extends Factory
     }
 
     /**
+     * Usuario dado de baja: no puede entrar.
+     */
+    public function inactivo(): static
+    {
+        return $this->state(fn () => ['estado' => EstadoUsuario::Inactivo]);
+    }
+
+    /**
      * Capturador con su mesa (si no se indica, se crea una).
      */
     public function capturador(?Mesa $mesa = null): static

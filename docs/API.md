@@ -1,21 +1,39 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.2 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.2 (§5.3) y [`DATABASE.md`](DATABASE.md).
-Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` y se genera con `make docs`. Sin código: contrato de diseño.
+Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.3 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
+Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` (y los esquemas compartidos en `Componentes.php`) y se genera con `make docs`. Implementado: acceso (§3, "Acceso") y autorización (§6); el resto es contrato de diseño.
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
-- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado recibe `401`. **Sin sesiones ni cookies de SPA.**
-- **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403**.
-- Errores: `application/problem+json` con `type`, `title`, `status`, `detail`, `codigo` (estable) y `errores` por campo. Mensajes en español de México; los de validación (`422`), en `es_MX` dentro de la misma respuesta (pendiente de implementar).
+- Autenticación: `Authorization: Bearer <token>` (Sanctum). Un token por dispositivo, que caduca a las **12 horas** de emitirse (`SANCTUM_TOKEN_EXPIRATION`); un token caducado, revocado, de un usuario inactivo o con alguna habilidad que su rol no tiene (por ejemplo, el comodín `*`) recibe `401`. Todo `401` lleva `WWW-Authenticate: Bearer`. **Sin sesiones ni cookies de SPA.**
+- CORS cerrado por defecto: solo los orígenes de `CORS_ALLOWED_ORIGINS` (vacía: ninguno), con las cabeceras `Authorization`, `Content-Type`, `Accept` e `Idempotency-Key`, sin credenciales; se expone `Retry-After`.
+- **Todo está prohibido por defecto.** En este ciclo, solo el rol **capturador** tiene los endpoints de registro; los demás roles reciben **403** (§6).
+- Errores: `application/problem+json` (RFC 9457) con `type` (`about:blank`), `title`, `status`, `detail` y `codigo` (estable, §2); los de validación (`422`) traen además `errores` por campo. Mensajes en español de México. Los mensajes de validación del login ya están en español; la traducción general a `es_MX` está pendiente (hasta entonces, los demás caen al respaldo `en`).
 - **Avisos** (no bloquean): arreglo `avisos` en la respuesta, cada uno con `codigo` y `mensaje`.
 - Altas (`POST /parejas`) aceptan `Idempotency-Key` (UUID). Repetir la misma clave con el mismo contenido devuelve el mismo resultado; con distinto contenido, `409`. La clave es única **por capturador** (la base guarda `(registrada_por, idempotency_key)`): la de otro capturador nunca devuelve una pareja ajena.
 - Las parejas se identifican por **folio** en las rutas (`/parejas/{folio}`); el `uuid` de la base es interno.
 - Listas con paginación: `page`, `per_page` (máx. 100) y bloque `meta`.
-- Límite de peticiones: estricto en `/auth/login`, estándar en el resto.
+- Límite de peticiones: estricto en `/auth/login` (10 por minuto por IP y usuario, `LOGIN_LIMITE_POR_MINUTO`, y 60 por minuto por IP con cualquier usuario, `LOGIN_LIMITE_POR_MINUTO_IP`; además del bloqueo por usuario), estándar en el resto (120 por minuto por usuario autenticado; por IP si no trae token). Superarlo da `429 demasiadas_peticiones` con `Retry-After`. La IP es la del dispositivo, no la del proxy ([`ENTORNO.md`](ENTORNO.md) §3).
 
 ## 2. Códigos de estado
-`200`, `201`, `204`, `401` sin token, `403` sin permiso, `404` no existe o es de otra mesa, `409` conflicto (idempotencia, estado no permite la acción), `422` validación, `429` demasiados intentos.
+`200`, `201`, `204`, `401` sin token (o token caducado, revocado o de un usuario inactivo), `403` sin permiso, `404` no existe o es de otra mesa, `405` método no permitido, `409` conflicto (idempotencia, estado no permite la acción), `422` validación, `429` demasiadas peticiones o acceso bloqueado por intentos fallidos, `500` error interno (sin detalles salvo con `APP_DEBUG=true`).
+
+Valores de `codigo` (estables; el cliente decide por ellos, no por el texto):
+
+| `codigo` | Estado | Cuándo |
+|---|---|---|
+| `no_autenticado` | 401 | Sin token, o con un token caducado, revocado o de un usuario inactivo |
+| `credenciales_invalidas` | 401 | Login: usuario o PIN incorrectos (también usuario inexistente o inactivo) |
+| `sin_permiso` | 403 | El rol no tiene el permiso, o el token no trae la habilidad (§6) |
+| `no_encontrado` | 404 | El recurso o la ruta no existen |
+| `metodo_no_permitido` | 405 | La ruta no acepta el método |
+| `conflicto` | 409 | Genérico; los endpoints que lo usen definirán códigos más precisos |
+| `validacion` | 422 | Datos inválidos; detalle en `errores` |
+| `demasiadas_peticiones` | 429 | Límite de peticiones superado (`Retry-After`) |
+| `acceso_bloqueado` | 429 | Login: demasiados intentos fallidos seguidos (`Retry-After`) |
+| `error_interno` | 500 | Falla inesperada |
+
+Otros, poco frecuentes: `peticion_invalida` (400), `contenido_demasiado_grande` (413), `tipo_no_soportado` (415), `servicio_no_disponible` (503) y `peticion_rechazada` (otro 4xx). Los de negocio (`tarjeta_ocupada`, `edad_fuera_de_rango`…) llegarán con sus endpoints.
 
 ## 3. Endpoints
 
@@ -26,29 +44,48 @@ Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, g
 | POST | `/auth/logout` | Autenticado | Revoca el token actual. |
 | GET | `/auth/me` | Autenticado | Usuario, rol, mesa y habilidades. |
 
+**`POST /auth/login`** (implementado):
+- Cuerpo: `username` (texto, hasta 50; se compara en minúsculas y sin espacios alrededor), `pin` (**texto** de exactamente 6 dígitos, puede empezar con 0) y `device_name` (de 1 a 100 caracteres: letras sin acentos, números, espacios, punto, guion y guion bajo, `^[A-Za-z0-9 ._-]{1,100}$`). Un error de formato da `422 validacion` y no cuenta como intento fallido.
+- `200`: `{"data": {"token": "12|…", "tipo_token": "Bearer", "usuario": {…}}}`, donde `usuario` es lo mismo que devuelve `/auth/me`. El token solo se ve aquí (la base guarda su hash). Todas las respuestas del login (también los errores y el `429`) llevan `Cache-Control: no-store`.
+- **Un token por dispositivo:** el nombre del token es el `device_name`. Entrar de nuevo con el mismo `device_name` revoca el token anterior **de ese usuario** en ese dispositivo; los de sus otros dispositivos, y los de otros usuarios con el mismo nombre de dispositivo, siguen sirviendo.
+- Habilidades del token: las de `Rol::habilidades()` (§6).
+- `401 credenciales_invalidas` ("Usuario o PIN incorrectos."): la **misma respuesta** para usuario inexistente, usuario inactivo y PIN incorrecto, con el mismo tiempo mínimo de respuesta (0.5 s), para no revelar qué usuarios existen.
+- **Bloqueo por intentos:** al llegar a `LOGIN_MAX_INTENTOS` (5) fallos seguidos, el usuario queda bloqueado `LOGIN_BLOQUEO_MINUTOS` (15): `429 acceso_bloqueado` con `Retry-After` en segundos, también si el PIN es correcto. Los intentos durante el bloqueo no cuentan. Al vencer, el usuario recupera sus intentos; entrar bien reinicia el contador. Los usuarios que no existen se "bloquean" igual (contador en caché), para que el 429 tampoco revele cuáles existen. Para quitar un bloqueo antes: `make desbloquear USUARIO=<username> QUIEN=<username> MOTIVO="..."` (comando `usuarios:desbloquear`), con el motivo y quién lo autoriza, que debe ser un ADT o ENC activo; los dos quedan en la bitácora. El endpoint para ADT/ENC es una tarea posterior.
+- Límites de peticiones (por IP y usuario, y por IP): `429 demasiadas_peticiones` (§1).
+
+**`POST /auth/logout`** (implementado): `204`. Revoca solo el token con el que llegó la petición.
+
+**`GET /auth/me`** (implementado): `{"data": {"id", "username", "nombre", "rol", "mesa", "habilidades", "dispositivo", "expira_at"}}`. `mesa` (`id`, `nombre`, `categoria` con `clave` y `nombre`, `tarjeta_desde`, `tarjeta_hasta`) solo para el capturador, que siempre la tiene; `null` para los demás roles. `habilidades` son las del token actual; `expira_at`, su caducidad en UTC.
+
+Login, logout y me **no exigen ningún permiso** de la tabla central: login es público y los otros dos solo piden un token válido, así que sirven a cualquier rol.
+
+**Bitácora:** `acceso.login_exitoso`, `acceso.login_fallido` (en `motivo`: `pin_incorrecto`, `usuario_inexistente`, `usuario_inactivo` o `usuario_bloqueado`), `acceso.bloqueo`, `acceso.desbloqueo` y `acceso.logout`, con IP, dispositivo y origen (`despues.origen`: `api` o `consola`). Nunca el PIN ni el token, ni el usuario intentado cuando no existe ([`DATABASE.md`](DATABASE.md) §4, `bitacora`).
+
 ### Catálogos y apoyo
-| Método | Ruta | Rol | Descripción |
-|---|---|---|---|
-| GET | `/configuracion` | Capturador | Valores públicos: fecha de corte de edad, cuota, diferencia máxima de edad, edad mínima. |
-| GET | `/catalogos/estilos` | Capturador | Estilos activos. |
-| GET | `/catalogos/categorias` | Capturador | Categorías con rangos de edad. |
-| GET | `/mesa` | Capturador | Mesa propia: categoría, rango de tarjetas, disponibles. |
-| GET | `/tarjetas/{numero}` | Capturador | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
-| GET | `/sugerencias/municipios?q=` | Capturador | Valores ya capturados (autocompletar). |
-| GET | `/sugerencias/grupos?q=` | Capturador | Ídem para grupos. |
+Todas son lecturas del capturador con la habilidad `registro:leer`. La columna **Permiso** es el que declara la ruta (§6).
+
+| Método | Ruta | Rol | Permiso | Descripción |
+|---|---|---|---|---|
+| GET | `/configuracion` | Capturador | `configuracion.ver` | Valores públicos: fecha de corte de edad, cuota, diferencia máxima de edad, edad mínima. |
+| GET | `/catalogos/estilos` | Capturador | `configuracion.ver` | Estilos activos. |
+| GET | `/catalogos/categorias` | Capturador | `configuracion.ver` | Categorías con rangos de edad. |
+| GET | `/mesa` | Capturador | `configuracion.ver` | Mesa propia: categoría, rango de tarjetas, disponibles. |
+| GET | `/tarjetas/{numero}` | Capturador | `inscripciones.ver` | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
+| GET | `/sugerencias/municipios?q=` | Capturador | `inscripciones.ver` | Valores ya capturados (autocompletar). |
+| GET | `/sugerencias/grupos?q=` | Capturador | `inscripciones.ver` | Ídem para grupos. |
 
 ### Parejas
-| Método | Ruta | Rol | Descripción |
-|---|---|---|---|
-| POST | `/parejas/previsualizacion` | Capturador | **No guarda.** Calcula categoría, avisos y valida la tarjeta con los mismos datos del alta. |
-| POST | `/parejas` | Capturador | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
-| GET | `/parejas` | Capturador | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
-| GET | `/parejas/{folio}` | Capturador | Detalle. |
-| PATCH | `/parejas/{folio}` | Capturador | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
-| POST | `/parejas/{folio}/verificar-documentos` | Capturador | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
-| POST | `/parejas/{folio}/marcar-hoja-impresa` | Capturador | Pasa a `hoja_impresa`. |
-| POST | `/parejas/{folio}/confirmar` | Capturador | Pasa a `confirmada` (hoja firmada). |
-| GET | `/parejas/{folio}/hoja` | Capturador | **PDF** de la hoja de confirmación y pago. No cambia el estado; sí deja bitácora. |
+| Método | Ruta | Rol | Permiso | Descripción |
+|---|---|---|---|---|
+| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | **No guarda.** Calcula categoría, avisos y valida la tarjeta con los mismos datos del alta. |
+| POST | `/parejas` | Capturador | `inscripciones.crear` | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
+| GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
+| GET | `/parejas/{folio}` | Capturador | `inscripciones.ver` | Detalle. |
+| PATCH | `/parejas/{folio}` | Capturador | `inscripciones.editar` | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
+| POST | `/parejas/{folio}/verificar-documentos` | Capturador | `inscripciones.editar` | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
+| POST | `/parejas/{folio}/marcar-hoja-impresa` | Capturador | `inscripciones.editar` | Pasa a `hoja_impresa`. |
+| POST | `/parejas/{folio}/confirmar` | Capturador | `inscripciones.editar` | Pasa a `confirmada` (hoja firmada). |
+| GET | `/parejas/{folio}/hoja` | Capturador | `inscripciones.ver` | **PDF** de la hoja de confirmación y pago. No cambia el estado; sí deja bitácora. |
 
 Fuera del ciclo: inactivar o reactivar parejas, importar el pre-registro, caja, bloques, calificaciones.
 
@@ -76,15 +113,33 @@ Reglas:
 - Los datos se leen de la base **al momento de imprimir**, no se guarda el PDF.
 - Pruebas: la plantilla HTML se valida con texto esperado; el PDF se valida por tipo, tamaño y que no esté vacío.
 
-## 6. Mapa de roles y habilidades de token
-| Rol | Habilidades en el ciclo 1 |
+## 6. Autorización: tabla central, Gates y habilidades de token
+Cada endpoint protegido exige **dos capas**, y las dos tienen que dejar pasar:
+
+1. **El permiso del rol** en la tabla central, `App\Domain\Acceso\MatrizPermisos`: la matriz de [`SRS.md`](SRS.md) §7 celda por celda (módulo × acción V, C, E, A, S). Cada permiso es un Gate (`inscripciones.crear`, `configuracion.ver`…). Sin superusuario: el administrador técnico no tiene permisos fuera de la tabla.
+2. **La habilidad del token** que ese permiso exige en el ciclo actual. Hoy: `configuracion.ver` e `inscripciones.ver` → `registro:leer`; `inscripciones.crear` e `inscripciones.editar` → `registro:escribir`. Un permiso sin habilidad asignada todavía no tiene endpoints y se niega a todos. La habilidad se compara de forma literal: un token con el comodín `*` no recibe nada. Además, un token con alguna habilidad que su rol no tiene (incluido `*`) no autentica: recibe `401` antes de llegar a la tabla (`ValidarTokenDeAcceso`).
+
+| Rol | Habilidades del token en el ciclo 1 |
 |---|---|
 | capturador | `registro:leer`, `registro:escribir` |
-| todos los demás | ninguna (reciben 403 en registro) |
+| todos los demás | ninguna |
 
-Las habilidades salen de `App\Enums\Rol::habilidades()`. `/auth/login` es público, y `/auth/logout` y `/auth/me` solo exigen un token válido: no piden ninguna habilidad, así que funcionan para cualquier rol. Sanctum compara las habilidades de forma literal (`auth:*` no sería un comodín), por eso no se usa.
+**ENC, ORG, AUD y COB reciben 403 en este ciclo** en todos los endpoints de §3 (catálogos y apoyo, y parejas). En M03, la matriz del SRS les da V (y a ENC también E y A), pero su token **no trae habilidades**. En M01, ENC y ORG tienen V, con el mismo resultado, y AUD y COB ni siquiera tienen el permiso. Darles acceso será decisión de un ciclo posterior: se agregan las habilidades a su rol en `Rol::habilidades()`, sin tocar la tabla.
 
-La **prueba de matriz de permisos** recorre rol × endpoint y compara con [`SRS.md`](SRS.md) §7.
+**El capturador** tiene en la matriz `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de edad, cuota y su mesa) y `V,C,E` en M03 (su mesa). Con `registro:leer` lee catálogos, su mesa, tarjetas y las parejas de su mesa. Con `registro:escribir` las registra y corrige.
+
+Las habilidades salen de `App\Enums\Rol::habilidades()`. `/auth/login` es público, y `/auth/logout` y `/auth/me` solo exigen un token válido: no piden ninguna habilidad, así que funcionan para cualquier rol.
+
+**Cómo declara su permiso un endpoint nuevo** (`routes/api.php`):
+
+```php
+Route::post('parejas', [ParejaController::class, 'store'])
+    ->middleware(['auth:sanctum', ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear)]);
+```
+
+El middleware responde `401` sin token y `403` si falla cualquiera de las dos capas. Las reglas finas del SRS van en la Policy del endpoint. Por ejemplo, el capturador "solo su mesa" en M03, y "solo lo que necesita la captura" en M01: un endpoint futuro que exponga más configuración (rubros, pesos, premios) y declare `configuracion.ver` **debe** negar al capturador en su Policy, porque el permiso y la habilidad por sí solos lo dejarían pasar. Una prueba recorre todas las rutas de `/api/v1` y falla si alguna no lleva `auth:sanctum` y su permiso (salvo las de acceso) o si excluye algún middleware (`withoutMiddleware`). Fuera de `/api/v1` solo pueden existir las rutas de su lista blanca (`up` y, en `dev`, Swagger y Boost): una ruta nueva fuera del API se agrega a esa lista a propósito.
+
+**Pruebas de la matriz:** `tests/Unit/Domain/Acceso/MatrizPermisosTest.php` compara la tabla con la §7 del SRS (lee el markdown y falla con un mensaje claro si cambia el formato de la tabla); `tests/Feature/Acceso/MatrizDePermisosTest.php` recorre rol × permiso contra los Gates; `tests/Feature/Http/Middleware/ExigirPermisoTest.php`, las dos capas del middleware.
 
 ## 7. Credenciales de desarrollo
-`make fresh` (o `make seed SEEDER=DevelopmentSeeder`) crea los 10 usuarios de desarrollo (uno por rol y tres capturadores, uno por mesa) e imprime una tabla con usuario, rol, mesa, PIN y token por dispositivo `swagger-dev`. Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; si no, `make fresh` solo siembra catálogos y `DevelopmentSeeder` llamado directamente se niega. Los PIN son aleatorios en cada corrida. `make setup` no siembra. Los tokens se guardan con hash, así que se ven solo en ese momento, y caducan a las 12 horas.
+`make fresh` (o `make seed SEEDER=DevelopmentSeeder`) crea los 10 usuarios de desarrollo (uno por rol y tres capturadores, uno por mesa) e imprime una tabla con usuario, rol, mesa, PIN y token por dispositivo `swagger-dev`. Con el usuario y el PIN también se puede entrar por `POST /auth/login` y pegar el token en **Authorize** de Swagger UI. Solo ocurre si `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`; si no, `make fresh` solo siembra catálogos y `DevelopmentSeeder` llamado directamente se niega. Los PIN son aleatorios en cada corrida. `make setup` no siembra. Los tokens se guardan con hash, así que se ven solo en ese momento, y caducan a las 12 horas.

@@ -33,7 +33,7 @@ define require_bin
 @test -f api/vendor/bin/$(1) || { echo "ERROR: falta $(1) en api/vendor/bin. Ejecuta: make setup"; exit 1; }
 endef
 
-.PHONY: help setup up down restart build ps logs shell tinker psql migrate seed fresh test lint \
+.PHONY: help setup up down restart build ps logs shell tinker psql migrate seed fresh desbloquear test lint \
 	    lint-fix analyse docs ci backup restore clean \
 	    _docker _env _deps _dev _running _db_running _restore_file
 
@@ -122,6 +122,18 @@ seed: _running ## Ejecuta seeders (opcional: SEEDER=DevelopmentSeeder)
 
 fresh: _dev _running ## Borra y recrea la base con seeders (solo perfil dev)
 	$(ARTISAN) migrate:fresh --seed
+
+# USUARIO, QUIEN y MOTIVO viajan como variables de entorno con su texto literal ($(value ...)): make no
+# expande un "$" del motivo, sus comillas no rompen la receta y el sh del contenedor pasa cada uno
+# como un solo argumento.
+desbloquear: export DESBLOQUEO_USUARIO = $(value USUARIO)
+desbloquear: export DESBLOQUEO_QUIEN = $(value QUIEN)
+desbloquear: export DESBLOQUEO_MOTIVO = $(value MOTIVO)
+desbloquear: _running ## Quita el bloqueo por intentos: make desbloquear USUARIO=<username> QUIEN=<ADT o ENC activo> MOTIVO="..."
+	@test -n "$$DESBLOQUEO_USUARIO" && test -n "$$DESBLOQUEO_QUIEN" && test -n "$$DESBLOQUEO_MOTIVO" || \
+	    { echo 'ERROR: uso: make desbloquear USUARIO=<username> QUIEN=<username de un ADT o ENC activo> MOTIVO="..."'; exit 1; }
+	$(DC) exec -T -e DESBLOQUEO_USUARIO -e DESBLOQUEO_QUIEN -e DESBLOQUEO_MOTIVO $(APP_SERVICE) \
+	    sh -c 'php artisan usuarios:desbloquear "$$DESBLOQUEO_USUARIO" --quien="$$DESBLOQUEO_QUIEN" --motivo="$$DESBLOQUEO_MOTIVO"'
 
 backup: _db_running ## Respalda la base (pg_dump, formato custom) en backups/
 	@mkdir -p $(BACKUP_DIR)
