@@ -83,6 +83,7 @@ it('rechaza la pareja si algún integrante es menor que la edad mínima', functi
         ->and($resultado->categoria)->toBeNull()
         ->and($resultado->integrantesFueraDeRango)->toBe($fueraDeRango)
         ->and($resultado->avisos)->toBe([])
+        ->and($resultado->edadMinima)->toBe(6)
         ->and($resultado->promedio)->toBe(($edad1 + $edad2) / 2.0);
 })->with([
     '5 y 8' => [5, 8, [0]],
@@ -139,6 +140,7 @@ it('toma los rangos y la diferencia máxima que recibe, sin valores fijos en el 
     $demasiadoMayor = CalculadoraCategoria::calcular(60, 95, $categorias, diferenciaMaxima: 40);
 
     expect($pequenos->categoria?->clave)->toBe('pequenos')
+        ->and($pequenos->edadMinima)->toBe(3)
         ->and(codigosDeAvisos($pequenos->avisos))->toBe(['diferencia_edad'])
         ->and($sinCategoria->integrantesFueraDeRango)->toBe([0, 1])
         ->and($demasiadoMayor->integrantesFueraDeRango)->toBe([1]);

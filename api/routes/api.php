@@ -1,6 +1,10 @@
 <?php
 
+use App\Enums\Accion;
+use App\Enums\Modulo;
 use App\Http\Controllers\Acceso\AuthController;
+use App\Http\Controllers\Inscripcion\ParejaController;
+use App\Http\Middleware\ExigirPermiso;
 use App\Http\Middleware\SinCache;
 use Illuminate\Support\Facades\Route;
 
@@ -26,4 +30,11 @@ Route::prefix('auth')->name('auth.')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('me', [AuthController::class, 'me'])->name('me');
     });
+});
+
+Route::middleware('auth:sanctum')->prefix('parejas')->name('parejas.')->group(function () {
+    // No guarda: calcula la categoría y los avisos con los mismos datos del alta.
+    Route::post('previsualizacion', [ParejaController::class, 'previsualizar'])
+        ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear))
+        ->name('previsualizacion');
 });

@@ -59,6 +59,7 @@ final class CalculadoraCategoria
             integrantesFueraDeRango: $fueraDeRango,
             categoriaMesa: $categoriaMesa,
             avisos: $categoria === null ? [] : self::avisos($categoria, $promedio, $diferencia, $diferenciaMaxima, $categorias, $claveCategoriaMesa),
+            edadMinima: min(array_map(static fn (CategoriaPorEdad $categoria): int => $categoria->edadMin, $categorias)),
         );
     }
 

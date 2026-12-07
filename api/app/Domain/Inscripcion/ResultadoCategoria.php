@@ -17,6 +17,7 @@ final readonly class ResultadoCategoria
      * @param  array{0: CategoriaPorEdad|null, 1: CategoriaPorEdad|null}  $categoriasDeIntegrantes  la de cada edad (nula si no cae en ninguna)
      * @param  list<int>  $integrantesFueraDeRango  posiciones (0 o 1) de las edades que no caben en ninguna categoría
      * @param  list<Aviso>  $avisos
+     * @param  int  $edadMinima  la edad mínima de la menor categoría del concurso
      */
     public function __construct(
         public array $edades,
@@ -27,6 +28,7 @@ final readonly class ResultadoCategoria
         public array $integrantesFueraDeRango,
         public ?CategoriaPorEdad $categoriaMesa,
         public array $avisos,
+        public int $edadMinima,
     ) {}
 
     public function rechazada(): bool
