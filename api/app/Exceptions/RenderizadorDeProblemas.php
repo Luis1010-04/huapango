@@ -58,8 +58,12 @@ final class RenderizadorDeProblemas
             'codigo' => $problema->codigo,
         ];
 
+        // Errores por campo: los de la validación, o los de un problema propio que nombra campos
+        // (por ejemplo, edad_fuera_de_rango con la edad de cada integrante que falla).
         if ($e instanceof ValidationException) {
             $cuerpo['errores'] = $e->errors();
+        } elseif ($problema->errores !== []) {
+            $cuerpo['errores'] = $problema->errores;
         }
 
         if ($problema->getStatusCode() >= 500 && config('app.debug') === true) {
