@@ -77,7 +77,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 ### Parejas
 | Método | Ruta | Rol | Permiso | Descripción |
 |---|---|---|---|---|
-| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | **No guarda.** Calcula categoría, avisos y valida la tarjeta con los mismos datos del alta. |
+| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | (implementado) **No guarda.** Calcula categoría, promedio, diferencia y avisos con los mismos datos del alta (§4.1). Hoy recibe solo las edades; la tarjeta se valida en el alta (T7). |
 | POST | `/parejas` | Capturador | `inscripciones.crear` | Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos`. |
 | GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
 | GET | `/parejas/{folio}` | Capturador | `inscripciones.ver` | Detalle. |
@@ -99,11 +99,21 @@ Campos:
 
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
-2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto).
+2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto). Equivale siempre a la categoría del mayor (el promedio nunca supera su edad), y así la calcula `App\Domain\Inscripcion\CalculadoraCategoria`; también cubre el promedio que no cae en ningún rango (12 y 13 dan 12.5 → Juvenil). Las categorías son las activas del concurso de la mesa del capturador.
 3. La tarjeta debe existir y estar `libre` (ninguna pareja **activa** la tiene); si no, `422` (`tarjeta_ocupada` o `tarjeta_inexistente`). Fuera del rango de la mesa es **aviso**, no error. Los números de la reserva central (751–800) solo los asigna `encargado_evento` (regla pendiente de implementar). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
-**Avisos posibles:** `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa`, `tarjeta_fuera_de_rango`.
+**Avisos posibles:** `categoria_del_mayor` (la categoría del promedio es otra; se tomó la del integrante mayor, RF-INS-06), `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa` ("Esta pareja corresponde a Adulto, llévala a la mesa Adulto", RF-INS-07), `tarjeta_fuera_de_rango`.
+
+### 4.1 Previsualización (`POST /parejas/previsualizacion`, implementada)
+**No guarda nada.** Recibe la misma forma que el alta; hoy solo usa `integrantes` (exactamente 2) con su `edad` (entero de 0 a 120, no texto). La validación de la tarjeta y los demás campos llegan con el alta (T7).
+
+- `200`: `{"data": {"categoria_sugerida", "promedio_edad", "diferencia_edad", "categoria_mesa", "coincide_con_mesa", "integrantes", "avisos"}}`. Las categorías van como `{"clave", "nombre"}`. `integrantes` va en el orden recibido, cada uno con `edad`, su `categoria` y `fuera_de_categoria` (no cabe en la categoría sugerida, como el de 12 años en una pareja Juvenil). Avisos de esta etapa: `categoria_del_mayor`, `diferencia_edad` y `categoria_distinta_a_mesa`.
+- `422 edad_fuera_de_rango` (regla 1): `errores` nombra a cada integrante que falla, por ejemplo `{"integrantes.0.edad": ["La edad mínima para inscribirse es de 6 años."]}`.
+- `422 validacion`: formato inválido (faltan integrantes, no son 2, edad no entera o fuera de 0 a 120), con el mensaje por campo.
+- `401` sin token; `403 sin_permiso` para cualquier rol que no sea capturador o un token sin `registro:escribir`.
+
+La excepción de ENC para menores de 6 años (RF-INS-06, [SUPUESTO]) y el cambio manual de categoría (`categoria_manual`, T7) quedan fuera de la previsualización.
 
 ## 5. Hoja de confirmación y pago (`GET /parejas/{folio}/hoja`)
 - Se busca por **folio** (también acepta el número de tarjeta como alternativa en la búsqueda del listado).
