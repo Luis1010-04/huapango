@@ -1,0 +1,347 @@
+<?php
+
+use App\Enums\EventoInscripcion;
+use App\Enums\Rol;
+use App\Models\Bitacora;
+use App\Models\Concurso;
+use App\Models\Estilo;
+use App\Models\Integrante;
+use App\Models\Mesa;
+use App\Models\Pareja;
+use App\Models\Tarjeta;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+
+/*
+ * POST /api/v1/parejas (docs/API.md §4): alta de una pareja en la mesa del capturador, con
+ * inscripciones.crear y la habilidad registro:escribir. CA-02 y CA-03 del SRS.
+ */
+
+/**
+ * Concurso 2027 con el estilo "huasteco", las tarjetas 251 y 252 (mesa Juvenil), 10 (mesa Infantil)
+ * y 760 (reserva central), y un capturador de la mesa Juvenil.
+ *
+ * @return array{capturador: User, concurso: Concurso, mesas: array<string, Mesa>}
+ */
+function escenarioDeAlta(): array
+{
+    $mesas = mesasDeUnConcurso2027();
+    $concurso = Concurso::query()->findOrFail($mesas['juvenil']->concurso_id);
+    Estilo::factory()->create(['concurso_id' => $concurso->id, 'clave' => 'huasteco', 'nombre' => 'Huasteco']);
+
+    foreach ([251 => 'juvenil', 252 => 'juvenil', 10 => 'infantil'] as $numero => $mesa) {
+        Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => $numero, 'mesa_id' => $mesas[$mesa]->id]);
+    }
+    Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => 760, 'mesa_id' => null]);
+
+    return [
+        'capturador' => User::factory()->capturador($mesas['juvenil'])->create(),
+        'concurso' => $concurso,
+        'mesas' => $mesas,
+    ];
+}
+
+/**
+ * Cuerpo válido del alta: pareja Juvenil (15 y 16 años) con la tarjeta 251. $cambios reemplaza
+ * campos de primer nivel.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function altaDePareja(array $cambios = []): array
+{
+    return array_replace([
+        'estilo' => 'huasteco',
+        'integrantes' => [
+            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15),
+            integranteDeAlta('Luis', 'Martínez', null, 16),
+        ],
+        'municipio' => 'Huejutla de Reyes',
+        'grupo' => null,
+        'telefono' => '771 123 4567',
+        'observaciones' => null,
+        'numero_tarjeta' => 251,
+    ], $cambios);
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function integranteDeAlta(string $nombres, string $apellidoPaterno, ?string $apellidoMaterno, int $edad): array
+{
+    return [
+        'nombres' => $nombres,
+        'apellido_paterno' => $apellidoPaterno,
+        'apellido_materno' => $apellidoMaterno,
+        'edad' => $edad,
+        'documentos' => ['acta' => true, 'curp' => true, 'foto' => true],
+        'firma_tutor' => $edad < 18,
+    ];
+}
+
+/**
+ * POST /parejas con el token del usuario (habilidades de su rol, o las dadas) y, si se indica, la
+ * Idempotency-Key.
+ *
+ * @param  array<string, mixed>  $cuerpo
+ * @param  list<string>|null  $habilidades
+ */
+function registrarPareja(User $usuario, array $cuerpo, ?string $idempotencyKey = null, ?array $habilidades = null): TestResponse
+{
+    app('auth')->forgetGuards();
+    $encabezados = $idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey];
+
+    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas', $cuerpo, $encabezados);
+}
+
+it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y responde 201', function () {
+    ['capturador' => $capturador, 'concurso' => $concurso, 'mesas' => $mesas] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja());
+
+    $folio = "{$concurso->clave}-00001";
+    $response->assertCreated()
+        ->assertJsonPath('data.folio', $folio)
+        ->assertJsonPath('data.estado_inscripcion', 'registrada')
+        ->assertJsonPath('data.estilo', ['clave' => 'huasteco', 'nombre' => 'Huasteco'])
+        ->assertJsonPath('data.categoria', ['clave' => 'juvenil', 'nombre' => 'Juvenil'])
+        ->assertJsonPath('data.categoria_calculada', ['clave' => 'juvenil', 'nombre' => 'Juvenil'])
+        ->assertJsonPath('data.categoria_origen', 'sistema')
+        ->assertJsonPath('data.promedio_edad', 15.5)
+        ->assertJsonPath('data.diferencia_edad', 1)
+        ->assertJsonPath('data.numero_tarjeta', 251)
+        ->assertJsonPath('data.mesa', 'Mesa Juvenil')
+        ->assertJsonPath('data.integrantes.0.nombres', 'Ana Sofía')
+        ->assertJsonPath('data.integrantes.0.documentos', ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true, 'hoja_preregistro' => false])
+        ->assertJsonPath('data.integrantes.1.apellido_materno', null)
+        ->assertJsonPath('avisos', []);
+
+    $pareja = Pareja::query()->sole();
+    expect($pareja->folio)->toBe($folio)
+        ->and($pareja->mesa_id)->toBe($mesas['juvenil']->id)
+        ->and($pareja->registrada_por)->toBe($capturador->id)
+        ->and($pareja->tarjeta?->numero)->toBe(251)
+        ->and(Integrante::query()->where('pareja_id', $pareja->id)->orderBy('posicion')->pluck('posicion')->all())->toBe([1, 2]);
+    $registro = Bitacora::query()->sole();
+    expect($registro->accion)->toBe(EventoInscripcion::ParejaRegistrada->value)
+        ->and($registro->entidad_id)->toBe($pareja->id)
+        ->and($registro->user_id)->toBe($capturador->id)
+        ->and($registro->concurso_id)->toBe($concurso->id)
+        ->and($registro->despues)->toEqual([
+            'folio' => $folio, 'numero_tarjeta' => 251, 'estilo' => 'huasteco', 'categoria' => 'juvenil',
+            'categoria_calculada' => 'juvenil', 'categoria_origen' => 'sistema', 'estado_inscripcion' => 'registrada',
+            'origen' => 'api',
+        ]);
+});
+
+it('registra en Adulto con avisos la pareja de 16 y 18 capturada en la mesa Juvenil (CA-02)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 16),
+        integranteDeAlta('Luis', 'Martínez', null, 18),
+    ]]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.categoria.clave', 'adulto')
+        ->assertJsonPath('data.integrantes.0.categoria.clave', 'juvenil')
+        ->assertJsonPath('avisos.*.codigo', ['categoria_del_mayor', 'categoria_distinta_a_mesa']);
+});
+
+it('rechaza con 422 el cambio de categoría sin observación (CA-03)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['categoria_manual' => 'adulto']));
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($response->json('errores')['categoria_observacion'] ?? null)->toBe(['Escribe por qué cambias la categoría.'])
+        ->and(Pareja::query()->count())->toBe(0);
+});
+
+it('guarda la categoría elegida por el capturador con su observación y conserva la calculada (CA-03)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'categoria_manual' => 'adulto',
+        'categoria_observacion' => 'Presentaron acta: el integrante cumple 18 antes del corte.',
+    ]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.categoria.clave', 'adulto')
+        ->assertJsonPath('data.categoria_calculada.clave', 'juvenil')
+        ->assertJsonPath('data.categoria_origen', 'capturador')
+        ->assertJsonPath('data.categoria_observacion', 'Presentaron acta: el integrante cumple 18 antes del corte.');
+    expect(Bitacora::query()->sole())
+        ->motivo->toBe('Presentaron acta: el integrante cumple 18 antes del corte.')
+        ->despues->toMatchArray(['categoria' => 'adulto', 'categoria_calculada' => 'juvenil', 'categoria_origen' => 'capturador']);
+});
+
+it('rechaza con 422 edad_fuera_de_rango a un integrante menor de 6 y no guarda nada', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Ana', 'Hernández', null, 5),
+        integranteDeAlta('Luis', 'Martínez', null, 8),
+    ]]));
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'edad_fuera_de_rango');
+    expect(Pareja::query()->count())->toBe(0)
+        ->and(Bitacora::query()->count())->toBe(0);
+});
+
+it('rechaza con 422 tarjeta_inexistente un número que no existe en el concurso', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 999]));
+
+    $response->assertUnprocessable()
+        ->assertJsonPath('codigo', 'tarjeta_inexistente')
+        ->assertJsonPath('errores', ['numero_tarjeta' => ['La tarjeta 999 no existe en el concurso.']]);
+    expect(Pareja::query()->count())->toBe(0);
+});
+
+it('rechaza con 422 tarjeta_ocupada un número que ya tiene una pareja activa', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    registrarPareja($capturador, altaDePareja())->assertCreated();
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Marta', 'López', null, 14),
+        integranteDeAlta('Pedro', 'Gómez', null, 15),
+    ]]));
+
+    $response->assertUnprocessable()
+        ->assertJsonPath('codigo', 'tarjeta_ocupada')
+        ->assertJsonPath('errores', ['numero_tarjeta' => ['La tarjeta 251 ya está asignada a otra pareja; toma otra.']]);
+    expect(Pareja::query()->count())->toBe(1);
+});
+
+it('acepta la tarjeta de una pareja dada de baja', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    registrarPareja($capturador, altaDePareja())->assertCreated();
+    DB::table('parejas')->update([
+        'estado' => 'inactiva', 'inactivada_at' => now(), 'inactivada_por' => $capturador->id, 'motivo_inactivacion' => 'Prueba',
+    ]);
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Marta', 'López', null, 14),
+        integranteDeAlta('Pedro', 'Gómez', null, 15),
+    ]]));
+
+    $response->assertCreated()->assertJsonPath('data.numero_tarjeta', 251);
+});
+
+it('registra con aviso una tarjeta fuera del rango de la mesa', function (int $numero) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => $numero]));
+
+    $response->assertCreated()->assertJsonPath('avisos', [[
+        'codigo' => 'tarjeta_fuera_de_rango',
+        'mensaje' => "La tarjeta {$numero} no es del rango de Mesa Juvenil (251 a 500); confirma el número.",
+    ]]);
+})->with([
+    'de la mesa Infantil' => [10],
+    'de la reserva central' => [760],
+]);
+
+it('avisa si un integrante se llama igual que otro inscrito, sin importar acentos ni mayúsculas', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('José', 'Pérez', 'López', 15),
+        integranteDeAlta('Luis', 'Martínez', null, 16),
+    ]]))->assertCreated();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'numero_tarjeta' => 252,
+        'integrantes' => [
+            integranteDeAlta('JOSE', 'PEREZ', 'LOPEZ', 15),
+            integranteDeAlta('Pedro', 'Gómez', null, 16),
+        ],
+    ]));
+
+    $response->assertCreated()->assertJsonPath('avisos', [[
+        'codigo' => 'nombre_duplicado',
+        'mensaje' => 'JOSE PEREZ LOPEZ ya está inscrito en otra pareja; revisa que no sea la misma persona.',
+    ]]);
+});
+
+it('devuelve la misma pareja con 200 si se repite la Idempotency-Key con los mismos datos', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    $primera = registrarPareja($capturador, altaDePareja(), $clave)->assertCreated();
+
+    $repetida = registrarPareja($capturador, altaDePareja(), $clave);
+
+    $repetida->assertOk()->assertJsonPath('data.folio', $primera->json('data.folio'));
+    expect(Pareja::query()->count())->toBe(1)
+        ->and(Bitacora::query()->count())->toBe(1);
+});
+
+it('responde 409 idempotencia_en_conflicto si se repite la Idempotency-Key con otros datos', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    registrarPareja($capturador, altaDePareja(), $clave)->assertCreated();
+
+    $response = registrarPareja($capturador, altaDePareja(['municipio' => 'Tlanchinol']), $clave);
+
+    $response->assertConflict()->assertJsonPath('codigo', 'idempotencia_en_conflicto');
+    expect(Pareja::query()->count())->toBe(1);
+});
+
+it('no comparte la Idempotency-Key entre capturadores', function () {
+    ['capturador' => $capturador, 'mesas' => $mesas] = escenarioDeAlta();
+    $otroCapturador = User::factory()->capturador($mesas['juvenil'])->create();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    registrarPareja($capturador, altaDePareja(), $clave)->assertCreated();
+
+    $response = registrarPareja($otroCapturador, altaDePareja(['numero_tarjeta' => 252]), $clave);
+
+    $response->assertCreated();
+    expect(Pareja::query()->count())->toBe(2);
+});
+
+it('responde 422 validacion con el mensaje del campo si los datos no tienen el formato', function (array $cambios, string $campo, string $mensaje, ?string $idempotencyKey) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja($cambios), $idempotencyKey);
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    // La clave del campo puede llevar puntos ("integrantes.0.nombres"): se lee tal cual.
+    expect($response->json('errores')[$campo][0] ?? null)->toBe($mensaje)
+        ->and(Pareja::query()->count())->toBe(0);
+})->with([
+    'Idempotency-Key que no es UUID' => [[], 'idempotency_key', 'La cabecera Idempotency-Key debe ser un UUID.', 'reintento-1'],
+    'estilo que no está en el catálogo' => [['estilo' => 'polka'], 'estilo', 'El estilo no está en el catálogo del concurso.', null],
+    'sin municipio' => [['municipio' => '  '], 'municipio', 'Escribe el municipio.', null],
+    'teléfono con letras' => [['telefono' => '771-ABC'], 'telefono', 'El teléfono solo puede tener números, espacios, +, guiones y paréntesis.', null],
+    'tarjeta como texto' => [['numero_tarjeta' => '251'], 'numero_tarjeta', 'El número de tarjeta debe ser un número entero.', null],
+    'categoría que no existe' => [['categoria_manual' => 'veteranos', 'categoria_observacion' => 'x'], 'categoria_manual', 'La categoría no está en el catálogo del concurso.', null],
+    'un solo integrante' => [['integrantes' => [integranteDeAlta('Ana', 'Hernández', null, 15)]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.', null],
+    'integrante sin nombre' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['nombres' => '']), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.nombres', 'Escribe el nombre del integrante.', null],
+    'documento marcado con texto' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['documentos' => ['acta' => 'sí']]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.documentos.acta', 'Cada documento se marca con true o false.', null],
+    'firma de tutor con 1' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['firma_tutor' => 1]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.firma_tutor', 'La firma de tutor se marca con true o false.', null],
+]);
+
+it('responde 401 sin token', function () {
+    $response = $this->postJson('/api/v1/parejas', altaDePareja());
+
+    $response->assertUnauthorized()->assertJsonPath('codigo', 'no_autenticado');
+});
+
+it('responde 403 a los roles que no son capturador', function (Rol $rol) {
+    escenarioDeAlta();
+
+    $response = registrarPareja(usuarioConRol($rol), altaDePareja());
+
+    $response->assertForbidden()->assertJsonPath('codigo', 'sin_permiso');
+    expect(Pareja::query()->count())->toBe(0);
+})->with(rolesComoDataset(array_values(array_filter(Rol::cases(), fn (Rol $rol) => $rol !== Rol::Capturador))));
+
+it('responde 403 al capturador si su token no trae registro:escribir', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(), habilidades: ['registro:leer']);
+
+    $response->assertForbidden()->assertJsonPath('codigo', 'sin_permiso');
+});

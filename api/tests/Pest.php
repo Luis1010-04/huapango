@@ -1,6 +1,9 @@
 <?php
 
 use App\Enums\Rol;
+use App\Models\Categoria;
+use App\Models\Concurso;
+use App\Models\Mesa;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,6 +97,36 @@ function intentarLogin(string $username, string $pin, string $dispositivo = 'tab
         'pin' => $pin,
         'device_name' => $dispositivo,
     ]);
+}
+
+/**
+ * Concurso con las categorías de 2027 (Infantil 6–12, Juvenil 13–17, Adulto 18+), diferencia máxima
+ * de 4 años y una mesa por categoría con sus rangos de tarjetas (1–250, 251–500, 501–750). Devuelve
+ * las mesas por clave de categoría. Las tarjetas no se crean: cada prueba crea las que usa.
+ *
+ * @return array<string, Mesa>
+ */
+function mesasDeUnConcurso2027(): array
+{
+    $concurso = Concurso::factory()->create(['diferencia_edad_maxima' => 4]);
+    $mesas = [];
+
+    foreach ([
+        ['infantil', 'Infantil', 6, 12, 1, 250],
+        ['juvenil', 'Juvenil', 13, 17, 251, 500],
+        ['adulto', 'Adulto', 18, null, 501, 750],
+    ] as $orden => [$clave, $nombre, $edadMin, $edadMax, $desde, $hasta]) {
+        $categoria = Categoria::factory()->create([
+            'concurso_id' => $concurso->id, 'clave' => $clave, 'nombre' => $nombre,
+            'edad_min' => $edadMin, 'edad_max' => $edadMax, 'orden' => $orden + 1,
+        ]);
+        $mesas[$clave] = Mesa::factory()->create([
+            'concurso_id' => $concurso->id, 'categoria_id' => $categoria->id,
+            'nombre' => "Mesa {$nombre}", 'tarjeta_desde' => $desde, 'tarjeta_hasta' => $hasta,
+        ]);
+    }
+
+    return $mesas;
 }
 
 /**

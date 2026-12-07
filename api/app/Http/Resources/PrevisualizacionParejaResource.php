@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Domain\Inscripcion\Aviso;
 use App\Domain\Inscripcion\CategoriaPorEdad;
 use App\Domain\Inscripcion\ResultadoCategoria;
 use Illuminate\Http\Request;
@@ -35,10 +34,7 @@ final class PrevisualizacionParejaResource extends JsonResource
                 'categoria' => self::categoria($resultado->categoriasDeIntegrantes[$integrante]),
                 'fuera_de_categoria' => $resultado->fueraDeCategoria($integrante),
             ], [0, 1]),
-            'avisos' => array_map(static fn (Aviso $aviso): array => [
-                'codigo' => $aviso->codigo->value,
-                'mensaje' => $aviso->mensaje,
-            ], $resultado->avisos),
+            'avisos' => AvisoResource::lista($resultado->avisos),
         ];
     }
 

@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Inscripcion;
 
 use App\Actions\Inscripcion\PrevisualizarPareja;
+use App\Actions\Inscripcion\RegistrarPareja;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inscripcion\PrevisualizarParejaRequest;
+use App\Http\Requests\Inscripcion\RegistrarParejaRequest;
+use App\Http\Resources\AvisoResource;
+use App\Http\Resources\ParejaResource;
 use App\Http\Resources\PrevisualizacionParejaResource;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Contracts\HasAbilities;
+use Laravel\Sanctum\PersonalAccessToken;
 use OpenApi\Attributes as OA;
 
 /**
@@ -76,6 +83,74 @@ final class ParejaController extends Controller
         [$edad1, $edad2] = $request->edades();
 
         return new PrevisualizacionParejaResource($previsualizarPareja->handle($this->usuarioAutenticado($request), $edad1, $edad2));
+    }
+
+    #[OA\Post(
+        path: '/api/v1/parejas',
+        operationId: 'parejasRegistrar',
+        description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). Registra la pareja en su mesa con sus '
+            .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
+            .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir y estar libre; fuera '
+            .'del rango de la mesa es aviso. Avisos (no bloquean): categoria_del_mayor, diferencia_edad, categoria_distinta_a_mesa, '
+            .'tarjeta_fuera_de_rango y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
+            .'la pareja ya registrada (200); con otros datos, 409.',
+        summary: 'Registrar una pareja',
+        security: [['sanctum' => []]],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AltaPareja')),
+        tags: ['Parejas'],
+        parameters: [
+            new OA\Parameter(
+                name: 'Idempotency-Key',
+                description: 'UUID opcional para reintentar sin duplicar. Único por capturador.',
+                in: 'header',
+                required: false,
+                schema: new OA\Schema(type: 'string', format: 'uuid', example: '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01'),
+            ),
+        ],
+        responses: [
+            new OA\Response(response: 201, description: 'Pareja registrada', content: new OA\JsonContent(ref: '#/components/schemas/ParejaConAvisos')),
+            new OA\Response(response: 200, description: 'Repetición con la misma Idempotency-Key y los mismos datos: la pareja ya registrada, sin crear otra.', content: new OA\JsonContent(ref: '#/components/schemas/ParejaConAvisos')),
+            new OA\Response(ref: '#/components/responses/NoAutenticado', response: 401),
+            new OA\Response(ref: '#/components/responses/SinPermiso', response: 403),
+            new OA\Response(
+                response: 409,
+                description: 'idempotencia_en_conflicto: la Idempotency-Key ya se usó para una pareja con otros datos.',
+                content: new OA\MediaType(
+                    mediaType: 'application/problem+json',
+                    schema: new OA\Schema(ref: '#/components/schemas/Problema'),
+                    example: ['type' => 'about:blank', 'title' => 'Clave de idempotencia ya usada', 'status' => 409, 'detail' => 'Esta Idempotency-Key ya se usó para registrar otra pareja con datos distintos. Usa una clave nueva.', 'codigo' => 'idempotencia_en_conflicto'],
+                ),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'validacion (formato), edad_fuera_de_rango (menor de 6), tarjeta_inexistente o tarjeta_ocupada; `errores` dice qué campo.',
+                content: new OA\MediaType(
+                    mediaType: 'application/problem+json',
+                    schema: new OA\Schema(ref: '#/components/schemas/Problema'),
+                    example: ['type' => 'about:blank', 'title' => 'Tarjeta ocupada', 'status' => 422, 'detail' => 'El número de tarjeta ya está asignado a otra pareja.', 'codigo' => 'tarjeta_ocupada', 'errores' => ['numero_tarjeta' => ['La tarjeta 251 ya está asignada a otra pareja; toma otra.']]],
+                ),
+            ),
+            new OA\Response(ref: '#/components/responses/DemasiadasPeticiones', response: 429),
+        ],
+    )]
+    public function registrar(RegistrarParejaRequest $request, RegistrarPareja $registrarPareja): JsonResponse
+    {
+        $usuario = $this->usuarioAutenticado($request);
+        /** @var HasAbilities|null $token Nulo si el usuario no se autenticó con un token. */
+        $token = $usuario->currentAccessToken();
+
+        $registro = $registrarPareja->handle(
+            $usuario,
+            $request->datos(),
+            $request->idempotencyKey(),
+            $request->ip(),
+            $token instanceof PersonalAccessToken ? $token->name : null,
+        );
+
+        return (new ParejaResource($registro->pareja))
+            ->additional(['avisos' => AvisoResource::lista($registro->avisos)])
+            ->response()
+            ->setStatusCode($registro->repetida ? 200 : 201);
     }
 
     /**
