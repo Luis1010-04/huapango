@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Exceptions\Inscripcion;
 
 use App\Exceptions\ProblemaHttp;
-use App\Models\Mesa;
 
 /**
  * 422 del número de tarjeta en el alta (docs/API.md §4, regla 3): tarjeta_inexistente si el número no
- * existe en el concurso, tarjeta_fuera_de_rango si no es de la mesa del capturador (de otra mesa o de la
- * reserva central) y tarjeta_ocupada si ya la tiene una pareja activa. `errores` nombra el campo.
+ * existe en el concurso, tarjeta_de_reserva si es de la reserva central (solo la asigna el encargado del
+ * evento) y tarjeta_ocupada si ya la tiene una pareja activa. `errores` nombra el campo.
  */
 final class TarjetaNoDisponible extends ProblemaHttp
 {
@@ -25,14 +24,14 @@ final class TarjetaNoDisponible extends ProblemaHttp
         );
     }
 
-    public static function fueraDeRango(int $numero, Mesa $mesa): self
+    public static function deReserva(int $numero): self
     {
         return new self(
             422,
-            'tarjeta_fuera_de_rango',
-            'Tarjeta fuera de rango',
-            'El número de tarjeta no le corresponde a tu mesa. No se registró la pareja.',
-            errores: ['numero_tarjeta' => ["La tarjeta {$numero} no es de {$mesa->nombre}: usa un número del {$mesa->tarjeta_desde} al {$mesa->tarjeta_hasta}."]],
+            'tarjeta_de_reserva',
+            'Tarjeta de la reserva central',
+            'Los números de la reserva central solo los asigna el encargado del evento. No se registró la pareja.',
+            errores: ['numero_tarjeta' => ["La tarjeta {$numero} es de la reserva central; toma otra."]],
         );
     }
 

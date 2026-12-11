@@ -185,7 +185,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'grupo', type: 'string', maxLength: 150, nullable: true, example: 'Grupo Xochitl'),
                 new OA\Property(property: 'telefono', description: 'Números, espacios, +, guiones y paréntesis.', type: 'string', maxLength: 20, nullable: true, example: '771 123 4567'),
                 new OA\Property(property: 'observaciones', type: 'string', maxLength: 1000, nullable: true),
-                new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador. Debe ser del rango de su mesa.', type: 'integer', example: 251),
+                new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador. Cualquier número libre, aunque sea del rango de otra mesa, salvo los de la reserva central.', type: 'integer', example: 251),
                 new OA\Property(property: 'categoria_manual', description: 'Clave de la categoría si el capturador la cambia (RF-INS-08).', type: 'string', nullable: true, example: null),
                 new OA\Property(property: 'categoria_observacion', description: 'Obligatoria si viene categoria_manual.', type: 'string', nullable: true, example: null),
             ],
