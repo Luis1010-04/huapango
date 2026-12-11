@@ -106,7 +106,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(
                     property: 'codigo',
                     type: 'string',
-                    enum: ['categoria_del_mayor', 'diferencia_edad', 'categoria_distinta_a_mesa', 'tarjeta_fuera_de_rango', 'nombre_duplicado'],
+                    enum: ['categoria_del_mayor', 'diferencia_edad', 'categoria_distinta_a_mesa', 'nombre_duplicado'],
                     example: 'categoria_distinta_a_mesa',
                 ),
                 new OA\Property(property: 'mensaje', type: 'string', example: 'Esta pareja corresponde a Adulto, llévala a la mesa Adulto.'),
@@ -185,7 +185,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'grupo', type: 'string', maxLength: 150, nullable: true, example: 'Grupo Xochitl'),
                 new OA\Property(property: 'telefono', description: 'Números, espacios, +, guiones y paréntesis.', type: 'string', maxLength: 20, nullable: true, example: '771 123 4567'),
                 new OA\Property(property: 'observaciones', type: 'string', maxLength: 1000, nullable: true),
-                new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador.', type: 'integer', example: 251),
+                new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador. Debe ser del rango de su mesa.', type: 'integer', example: 251),
                 new OA\Property(property: 'categoria_manual', description: 'Clave de la categoría si el capturador la cambia (RF-INS-08).', type: 'string', nullable: true, example: null),
                 new OA\Property(property: 'categoria_observacion', description: 'Obligatoria si viene categoria_manual.', type: 'string', nullable: true, example: null),
             ],
