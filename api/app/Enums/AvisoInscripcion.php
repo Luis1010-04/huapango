@@ -18,4 +18,7 @@ enum AvisoInscripcion: string
 
     /** La categoría calculada no es la de la mesa del capturador (RF-INS-07). */
     case CategoriaDistintaAMesa = 'categoria_distinta_a_mesa';
+
+    /** Otro integrante de una pareja activa del concurso se llama igual, en cualquier mesa (RF-INS-12). */
+    case NombreDuplicado = 'nombre_duplicado';
 }

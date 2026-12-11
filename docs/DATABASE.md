@@ -1,6 +1,6 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.3 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.4 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
 Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Este documento describe el esquema implementado; las pruebas que lo demuestran están en `api/tests/Feature/BaseDeDatos/`, `api/tests/Feature/CatalogoSeederTest.php` y `api/tests/Concurrencia/`.
 
 ## 1. Convenciones
@@ -127,6 +127,12 @@ Se escribe solo con `App\Actions\Bitacora\RegistrarEnBitacora`. `user_id` es qui
 | `acceso.logout` | el usuario | el usuario | |
 
 Todos los eventos de acceso llevan además **`despues.origen`**: `api` si vienen de una petición al API (login, logout) o `consola` si vienen de un comando (`usuarios:desbloquear`). Va dentro de `despues`, sin columna propia; si el evento no tenía `despues`, queda `{"origen": "api"}`. Lo agrega `RegistrarEnBitacora` con su parámetro `origen` (`App\Enums\OrigenEvento`).
+
+Eventos de la inscripción (`App\Enums\EventoInscripcion`), con `entidad = 'parejas'` y el `concurso_id` de la pareja:
+
+| `accion` | `user_id` | `entidad_id` | Además |
+|---|---|---|---|
+| `inscripcion.pareja_registrada` | el capturador | la pareja | `despues`: `folio`, `numero_tarjeta`, `estilo`, `categoria`, `categoria_calculada`, `categoria_origen`, `estado_inscripcion` y `origen`; `motivo`: la observación si el capturador cambió la categoría. Sin nombres ni edades (datos personales) |
 
 Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podría ser un PIN tecleado en el campo equivocado).
 
