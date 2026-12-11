@@ -32,7 +32,7 @@ Valores de `codigo` (estables; el cliente decide por ellos, no por el texto):
 | `validacion` | 422 | Datos inválidos; detalle en `errores` |
 | `edad_fuera_de_rango` | 422 | Alta o previsualización: un integrante no cae en ninguna categoría (menor de 6); `errores` dice cuál |
 | `tarjeta_inexistente` | 422 | Alta: el número de tarjeta no existe en el concurso (`errores.numero_tarjeta`) |
-| `tarjeta_fuera_de_rango` | 422 | Alta: el número no es de la mesa del capturador; es de otra mesa o de la reserva central (`errores.numero_tarjeta` dice el rango que le toca) |
+| `tarjeta_de_reserva` | 422 | Alta: el número es de la reserva central (751–800), que solo asigna `encargado_evento` (`errores.numero_tarjeta`) |
 | `tarjeta_ocupada` | 422 | Alta: una pareja activa ya tiene esa tarjeta (`errores.numero_tarjeta`) |
 | `demasiadas_peticiones` | 429 | Límite de peticiones superado (`Retry-After`) |
 | `acceso_bloqueado` | 429 | Login: demasiados intentos fallidos seguidos (`Retry-After`) |
@@ -75,7 +75,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 | GET | `/catalogos/estilos` | Capturador | `configuracion.ver` | Estilos activos. |
 | GET | `/catalogos/categorias` | Capturador | `configuracion.ver` | Categorías con rangos de edad. |
 | GET | `/mesa` | Capturador | `configuracion.ver` | Mesa propia: categoría, rango de tarjetas, disponibles. |
-| GET | `/tarjetas/{numero}` | Capturador | `inscripciones.ver` | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), si está fuera del rango de la mesa y si es de la reserva central (751–800). |
+| GET | `/tarjetas/{numero}` | Capturador | `inscripciones.ver` | Estado de una tarjeta: `libre` o `asignada` (la tiene una pareja **activa**; no existe "anulada"), y si es de la reserva central (751–800). |
 | GET | `/sugerencias/municipios?q=` | Capturador | `inscripciones.ver` | Valores ya capturados (autocompletar). |
 | GET | `/sugerencias/grupos?q=` | Capturador | `inscripciones.ver` | Ídem para grupos. |
 
@@ -105,7 +105,7 @@ Campos:
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
 2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto). Equivale siempre a la categoría del mayor (el promedio nunca supera su edad), y así la calcula `App\Domain\Inscripcion\CalculadoraCategoria`; también cubre el promedio que no cae en ningún rango (12 y 13 dan 12.5 → Juvenil). Las categorías son las activas del concurso de la mesa del capturador.
-3. La tarjeta debe existir, ser **del rango de la mesa** del capturador y estar `libre` (ninguna pareja **activa** la tiene); si no, `422` (`tarjeta_inexistente`, `tarjeta_fuera_de_rango` o `tarjeta_ocupada`, en ese orden) y **no se registra nada** (RF-INS-13). Los números de la reserva central (751–800) no son de ninguna mesa: el capturador no puede usarlos. Solo los asigna `encargado_evento` (su endpoint está pendiente). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
+3. La tarjeta debe existir, estar `libre` (ninguna pareja **activa** la tiene) y no ser de la reserva central; si no, `422` (`tarjeta_inexistente`, `tarjeta_de_reserva` o `tarjeta_ocupada`, en ese orden) y **no se registra nada**. Puede ser del rango de cualquier mesa, sin aviso (RF-INS-13). Los números de la reserva central (751–800) solo los asigna `encargado_evento` (su endpoint está pendiente). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
 **Avisos posibles:** `categoria_del_mayor` (la categoría del promedio es otra; se tomó la del integrante mayor, RF-INS-06), `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa` ("Esta pareja corresponde a Adulto, llévala a la mesa Adulto", RF-INS-07).

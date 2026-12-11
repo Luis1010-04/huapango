@@ -100,7 +100,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante.
 - Los errores propios del API pueden traer `errores` por campo, como la validación.
 - `POST /api/v1/parejas` (capturador, `inscripciones.crear`): alta de la pareja en su mesa con sus dos
-  integrantes, la tarjeta (bloqueada `FOR UPDATE`; `422 tarjeta_inexistente`, `tarjeta_fuera_de_rango` o
+  integrantes, la tarjeta (bloqueada `FOR UPDATE`; `422 tarjeta_inexistente`, `tarjeta_de_reserva` o
   `tarjeta_ocupada`), el folio y la bitácora (`inscripcion.pareja_registrada`), en una transacción. Categoría
   manual con observación obligatoria (CA-03). Aviso `nombre_duplicado`, además de los de la categoría.
   `Idempotency-Key` opcional: la misma clave con los mismos datos devuelve la pareja ya registrada (200); con
@@ -128,8 +128,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - SRS v1.3, con una sección "Historial de cambios" que resume esta versión (rangos de tarjetas y reserva,
   baja sin reasignación automática, matriz del capturador y "enlace" de la pantalla pública). `API.md` y
   `DATABASE.md` lo citan como v1.3.
-- SRS v1.4 (RF-INS-13): cada mesa registra solo los números de su rango. Uno de otra mesa o de la reserva
-  central se rechaza con `422 tarjeta_fuera_de_rango` y la pareja no se registra; antes era un aviso.
+- SRS v1.4 (RF-INS-13, RF-INS-14): cualquier mesa usa cualquier número libre, aunque sea del rango de otra,
+  sin aviso (se quita `tarjeta_fuera_de_rango`). Un número de la reserva central se rechaza con
+  `422 tarjeta_de_reserva` y la pareja no se registra; antes era un aviso.
 - SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
   edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
 - El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7; y en

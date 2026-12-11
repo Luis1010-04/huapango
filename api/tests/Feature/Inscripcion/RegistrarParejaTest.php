@@ -231,20 +231,27 @@ it('acepta la tarjeta de una pareja dada de baja', function () {
     $response->assertCreated()->assertJsonPath('data.numero_tarjeta', 251);
 });
 
-it('rechaza con 422 tarjeta_fuera_de_rango un número que no es de la mesa y no guarda nada', function (int $numero) {
+it('registra sin aviso una tarjeta del rango de otra mesa', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
 
-    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => $numero]));
+    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 10]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.numero_tarjeta', 10)
+        ->assertJsonPath('avisos', []);
+});
+
+it('rechaza con 422 tarjeta_de_reserva un número de la reserva central y no guarda nada', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 760]));
 
     $response->assertUnprocessable()
-        ->assertJsonPath('codigo', 'tarjeta_fuera_de_rango')
-        ->assertJsonPath('errores', ['numero_tarjeta' => ["La tarjeta {$numero} no es de Mesa Juvenil: usa un número del 251 al 500."]]);
+        ->assertJsonPath('codigo', 'tarjeta_de_reserva')
+        ->assertJsonPath('errores', ['numero_tarjeta' => ['La tarjeta 760 es de la reserva central; toma otra.']]);
     expect(Pareja::query()->count())->toBe(0)
         ->and(Bitacora::query()->count())->toBe(0);
-})->with([
-    'de la mesa Infantil' => [10],
-    'de la reserva central' => [760],
-]);
+});
 
 it('avisa si un integrante se llama igual que otro inscrito, sin importar acentos ni mayúsculas', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
