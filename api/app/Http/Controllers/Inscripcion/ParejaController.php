@@ -90,9 +90,9 @@ final class ParejaController extends Controller
         operationId: 'parejasRegistrar',
         description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). Registra la pareja en su mesa con sus '
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
-            .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir y estar libre; fuera '
-            .'del rango de la mesa es aviso. Avisos (no bloquean): categoria_del_mayor, diferencia_edad, categoria_distinta_a_mesa, '
-            .'tarjeta_fuera_de_rango y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
+            .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
+            .'ser del rango de su mesa y estar libre; si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
+            .'diferencia_edad, categoria_distinta_a_mesa y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409.',
         summary: 'Registrar una pareja',
         security: [['sanctum' => []]],
@@ -123,11 +123,11 @@ final class ParejaController extends Controller
             ),
             new OA\Response(
                 response: 422,
-                description: 'validacion (formato), edad_fuera_de_rango (menor de 6), tarjeta_inexistente o tarjeta_ocupada; `errores` dice qué campo.',
+                description: 'validacion (formato), edad_fuera_de_rango (menor de 6), tarjeta_inexistente, tarjeta_fuera_de_rango (de otra mesa o de la reserva central) o tarjeta_ocupada; `errores` dice qué campo. No se registra nada.',
                 content: new OA\MediaType(
                     mediaType: 'application/problem+json',
                     schema: new OA\Schema(ref: '#/components/schemas/Problema'),
-                    example: ['type' => 'about:blank', 'title' => 'Tarjeta ocupada', 'status' => 422, 'detail' => 'El número de tarjeta ya está asignado a otra pareja.', 'codigo' => 'tarjeta_ocupada', 'errores' => ['numero_tarjeta' => ['La tarjeta 251 ya está asignada a otra pareja; toma otra.']]],
+                    example: ['type' => 'about:blank', 'title' => 'Tarjeta fuera de rango', 'status' => 422, 'detail' => 'El número de tarjeta no le corresponde a tu mesa. No se registró la pareja.', 'codigo' => 'tarjeta_fuera_de_rango', 'errores' => ['numero_tarjeta' => ['La tarjeta 252 no es de Mesa Adulto: usa un número del 501 al 750.']]],
                 ),
             ),
             new OA\Response(ref: '#/components/responses/DemasiadasPeticiones', response: 429),

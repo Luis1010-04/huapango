@@ -21,6 +21,7 @@ use App\Models\Categoria;
 use App\Models\Concurso;
 use App\Models\Estilo;
 use App\Models\Integrante;
+use App\Models\Mesa;
 use App\Models\Pareja;
 use App\Models\Tarjeta;
 use App\Models\User;
@@ -36,7 +37,8 @@ use LogicException;
  * 1. Categoría con la regla del dominio (PrevisualizarPareja): menor de la edad mínima → 422.
  * 2. Categoría manual opcional, con observación obligatoria (RF-INS-08): origen "capturador".
  * 3. Tarjeta: la fila se bloquea (FOR UPDATE) para que dos altas con el mismo número se atiendan de
- *    una en una; inexistente u ocupada por una pareja activa → 422. Fuera del rango de la mesa: aviso.
+ *    una en una; inexistente, de otra mesa o de la reserva central (RF-INS-13, RF-INS-14), u ocupada
+ *    por una pareja activa → 422 y no se registra nada.
  * 4. Folio (GenerarFolio), pareja, sus dos integrantes y la bitácora.
  *
  * Con Idempotency-Key, la misma clave del mismo capturador con los mismos datos devuelve la pareja ya
@@ -93,7 +95,7 @@ final class RegistrarPareja
 
         $calculada = $this->categoria($categorias->get($resultado->categoria->clave ?? ''));
         $vigente = $datos->categoriaManual === null ? $calculada : $this->categoria($categorias->get($datos->categoriaManual));
-        $tarjeta = $this->tarjetaLibre($concurso, $datos->numeroTarjeta);
+        $tarjeta = $this->tarjetaLibre($concurso, $mesa, $datos->numeroTarjeta);
 
         try {
             $pareja = Pareja::query()->create([
@@ -190,11 +192,12 @@ final class RegistrarPareja
     }
 
     /**
-     * La tarjeta del número, bloqueada, si existe en el concurso y ninguna pareja activa la tiene.
+     * La tarjeta del número, bloqueada, si existe en el concurso, es de la mesa y ninguna pareja activa
+     * la tiene. Las de la reserva central no son de ninguna mesa.
      *
      * @throws TarjetaNoDisponible
      */
-    private function tarjetaLibre(Concurso $concurso, int $numero): Tarjeta
+    private function tarjetaLibre(Concurso $concurso, Mesa $mesa, int $numero): Tarjeta
     {
         $tarjeta = Tarjeta::query()
             ->where('concurso_id', $concurso->id)
@@ -204,6 +207,10 @@ final class RegistrarPareja
 
         if ($tarjeta === null) {
             throw TarjetaNoDisponible::inexistente($numero);
+        }
+
+        if ($tarjeta->mesa_id !== $mesa->id) {
+            throw TarjetaNoDisponible::fueraDeRango($numero, $mesa);
         }
 
         $ocupada = Pareja::query()
@@ -219,8 +226,8 @@ final class RegistrarPareja
     }
 
     /**
-     * Avisos de la pareja ya guardada: los de la categoría, la tarjeta fuera del rango de su mesa y
-     * los integrantes que se llaman igual que otro de una pareja activa del concurso (cualquier mesa).
+     * Avisos de la pareja ya guardada: los de la categoría y los integrantes que se llaman igual que
+     * otro de una pareja activa del concurso (cualquier mesa).
      *
      * @return list<Aviso>
      */
@@ -228,15 +235,6 @@ final class RegistrarPareja
     {
         $pareja = $this->conRelaciones($pareja);
         $avisos = $resultado->avisos;
-        $tarjeta = $pareja->tarjeta;
-        $mesa = $pareja->mesa;
-
-        if ($tarjeta !== null && $mesa !== null && $tarjeta->mesa_id !== $mesa->id) {
-            $avisos[] = new Aviso(
-                AvisoInscripcion::TarjetaFueraDeRango,
-                "La tarjeta {$tarjeta->numero} no es del rango de {$mesa->nombre} ({$mesa->tarjeta_desde} a {$mesa->tarjeta_hasta}); confirma el número.",
-            );
-        }
 
         foreach ($pareja->integrantes as $integrante) {
             $duplicado = Integrante::query()

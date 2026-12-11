@@ -1,6 +1,6 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.3 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.4 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
 Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Este documento describe el esquema implementado; las pruebas que lo demuestran están en `api/tests/Feature/BaseDeDatos/`, `api/tests/Feature/CatalogoSeederTest.php` y `api/tests/Concurrencia/`.
 
 ## 1. Convenciones
