@@ -317,6 +317,7 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'sin municipio' => [['municipio' => '  '], 'municipio', 'Escribe el municipio.', null],
     'teléfono con letras' => [['telefono' => '771-ABC'], 'telefono', 'El teléfono solo puede tener números, espacios, +, guiones y paréntesis.', null],
     'tarjeta como texto' => [['numero_tarjeta' => '251'], 'numero_tarjeta', 'El número de tarjeta debe ser un número entero.', null],
+    'tarjeta mayor que el entero de la base' => [['numero_tarjeta' => 2147483648], 'numero_tarjeta', 'El número de tarjeta no existe en el concurso.', null],
     'categoría que no existe' => [['categoria_manual' => 'veteranos', 'categoria_observacion' => 'x'], 'categoria_manual', 'La categoría no está en el catálogo del concurso.', null],
     'un solo integrante' => [['integrantes' => [integranteDeAlta('Ana', 'Hernández', null, 15)]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.', null],
     'integrante sin nombre' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['nombres' => '']), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.nombres', 'Escribe el nombre del integrante.', null],

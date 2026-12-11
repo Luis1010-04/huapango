@@ -17,6 +17,9 @@ use Illuminate\Validation\Rule;
  */
 final class RegistrarParejaRequest extends FormRequest
 {
+    /** El mayor número que cabe en tarjetas.numero (integer); más allá, la consulta fallaría. */
+    private const NUMERO_TARJETA_MAXIMO = 2_147_483_647;
+
     private const DOCUMENTOS = ['acta', 'curp', 'ine', 'foto', 'hoja_preregistro'];
 
     public function authorize(): bool
@@ -58,7 +61,7 @@ final class RegistrarParejaRequest extends FormRequest
             'grupo' => ['nullable', 'string', 'max:150'],
             'telefono' => ['nullable', 'string', 'max:20', 'regex:/\A[0-9 +()-]+\z/'],
             'observaciones' => ['nullable', 'string', 'max:1000'],
-            'numero_tarjeta' => ['required', 'integer:strict', 'min:1'],
+            'numero_tarjeta' => ['required', 'integer:strict', 'min:1', 'max:'.self::NUMERO_TARJETA_MAXIMO],
             'categoria_manual' => ['nullable', 'string', Rule::exists('categorias', 'clave')->where('concurso_id', $concursoId)->where('activo', true)],
             'categoria_observacion' => ['nullable', 'required_with:categoria_manual', 'string', 'max:1000'],
         ];
@@ -107,6 +110,7 @@ final class RegistrarParejaRequest extends FormRequest
             'numero_tarjeta.required' => 'Escribe el número de la tarjeta.',
             'numero_tarjeta.integer' => 'El número de tarjeta debe ser un número entero.',
             'numero_tarjeta.min' => 'El número de tarjeta debe ser mayor que 0.',
+            'numero_tarjeta.max' => 'El número de tarjeta no existe en el concurso.',
             'categoria_manual.string' => 'La categoría debe ser la clave del catálogo.',
             'categoria_manual.exists' => 'La categoría no está en el catálogo del concurso.',
             'categoria_observacion.required_with' => 'Escribe por qué cambias la categoría.',
