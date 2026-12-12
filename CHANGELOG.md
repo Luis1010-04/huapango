@@ -143,6 +143,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- `POST /parejas` reconoce que el índice de la tarjeta activa ganó a otra alta por el SQLSTATE `23505` y el
+  nombre de la restricción en el mensaje del servidor. Antes buscaba el nombre en todo el mensaje de la
+  excepción, que incluye los datos enviados: unas observaciones con ese texto convertían otra violación de
+  unicidad en `422 tarjeta_ocupada`.
 - `normalizar_texto()` recorta tabulador, salto de línea y NBSP en los extremos (antes dejaba un espacio
   sobrante). Los `CHECK` de "no vacío" usan `~ '\S'`, que no acepta un texto hecho solo de blancos.
 - La bitácora rechaza `TRUNCATE`, también en cascada desde `concursos` o `users`.

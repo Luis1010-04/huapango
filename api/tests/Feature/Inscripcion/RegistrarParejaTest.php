@@ -235,6 +235,44 @@ it('rechaza con 422 tarjeta_ocupada un número que ya tiene una pareja activa', 
     expect(Pareja::query()->count())->toBe(1);
 });
 
+/**
+ * Simula otra alta que se confirma justo antes del INSERT de esta: una copia de la pareja que se va
+ * a crear, con $cambios, se guarda primero. Entre procesos, el FOR UPDATE de la tarjeta no lo deja
+ * pasar; aquí sirve para llegar a la defensa de la base (el índice único).
+ *
+ * @param  array<string, mixed>  $cambios
+ */
+function otraAltaSeAdelanta(array $cambios = []): void
+{
+    Pareja::creating(function (Pareja $alta) use ($cambios): void {
+        $alta->replicate()->forceFill(['idempotency_key' => null, ...$cambios])->saveQuietly();
+    });
+}
+
+it('responde 422 tarjeta_ocupada si otra alta toma la tarjeta justo antes del INSERT', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    otraAltaSeAdelanta(['folio' => 'OTRA-00001']);
+
+    $response = registrarPareja($capturador, altaDePareja());
+
+    $response->assertUnprocessable()
+        ->assertJsonPath('codigo', 'tarjeta_ocupada')
+        ->assertJsonPath('errores', ['numero_tarjeta' => ['La tarjeta 251 ya está asignada a otra pareja; toma otra.']]);
+    expect(Pareja::query()->count())->toBe(0)
+        ->and(Bitacora::query()->count())->toBe(0);
+});
+
+it('no confunde otra violación de unicidad con la tarjeta ocupada aunque los datos nombren su índice', function () {
+    ['capturador' => $capturador, 'concurso' => $concurso] = escenarioDeAlta();
+    $otraTarjeta = Tarjeta::query()->where('concurso_id', $concurso->id)->where('numero', 252)->sole();
+    otraAltaSeAdelanta(['tarjeta_id' => $otraTarjeta->id]);
+
+    $response = registrarPareja($capturador, altaDePareja(['observaciones' => 'parejas_tarjeta_activa_unique']));
+
+    $response->assertInternalServerError()->assertJsonPath('codigo', 'error_interno');
+    expect(Pareja::query()->count())->toBe(0);
+});
+
 it('acepta la tarjeta de una pareja dada de baja', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
     registrarPareja($capturador, altaDePareja())->assertCreated();

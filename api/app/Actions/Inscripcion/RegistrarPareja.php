@@ -46,6 +46,9 @@ use LogicException;
  */
 final class RegistrarPareja
 {
+    /** unique_violation de PostgreSQL. */
+    private const SQLSTATE_VIOLACION_DE_UNICIDAD = '23505';
+
     public function __construct(
         private readonly PrevisualizarPareja $previsualizarPareja,
         private readonly GenerarFolio $generarFolio,
@@ -125,7 +128,7 @@ final class RegistrarPareja
             ]);
         } catch (QueryException $e) {
             // Defensa: el índice único parcial de la tarjeta activa ganó a otra alta simultánea.
-            if (str_contains($e->getMessage(), 'parejas_tarjeta_activa_unique')) {
+            if (self::violaUnicidad($e, 'parejas_tarjeta_activa_unique')) {
                 throw TarjetaNoDisponible::ocupada($datos->numeroTarjeta);
             }
 
@@ -308,6 +311,24 @@ final class RegistrarPareja
                 $integrante->docHojaPreregistro, $integrante->firmaTutor,
             ], $datos->integrantes),
         ];
+    }
+
+    /**
+     * Si la base rechazó la sentencia por la restricción única $restriccion: SQLSTATE 23505 y ese nombre.
+     *
+     * PDO no entrega el nombre de la restricción como un campo aparte, así que se lee del mensaje del
+     * servidor (errorInfo[2]), donde PostgreSQL lo escribe entre comillas ("…" en inglés, «…» en
+     * español). Nunca del mensaje de la excepción: Laravel le agrega el SQL con los datos enviados, que
+     * pueden contener cualquier texto.
+     */
+    private static function violaUnicidad(QueryException $e, string $restriccion): bool
+    {
+        $sqlstate = $e->errorInfo[0] ?? null;
+        $mensaje = $e->errorInfo[2] ?? null;
+
+        return $sqlstate === self::SQLSTATE_VIOLACION_DE_UNICIDAD
+            && is_string($mensaje)
+            && preg_match('/["«]'.preg_quote($restriccion, '/').'["»]/u', $mensaje) === 1;
     }
 
     /**
