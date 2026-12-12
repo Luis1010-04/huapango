@@ -29,6 +29,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `api/tests/fixtures/preregistro/preregistro-ejemplo.csv`: 20 parejas inventadas con los casos límite del
   contrato (acentos y eñes, espacios, mayúsculas, edades 5, 6, 17 y 18, diferencia de edad, duplicados,
   variante de municipio, campos faltantes y edad no numérica).
+- `docs/PREREGISTRO-CSV.md`: reglas de validación por fila (errores, duplicadas y avisos), qué hace el
+  importador con cada resultado, clave de importación, resultado esperado del CSV de ejemplo y decisiones
+  pendientes. Entrada "Importación del pre-registro" en el glosario.
 - Decisiones registradas en el ADR-0001: PHP 8.4 como única versión soportada, Pest 4, tokens de Sanctum con
   caducidad de 12 horas, sin sesiones ni cookies de SPA, Swagger UI apagado en el perfil `evento`, mensajes de
   validación en `es_MX` con `application/problem+json`, cambios de esquema en la migración original hasta el
