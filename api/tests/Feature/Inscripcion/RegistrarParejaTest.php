@@ -302,6 +302,17 @@ it('registra con el aviso tarjeta_fuera_de_rango una tarjeta del rango de otra m
     expect(Pareja::query()->sole()->tarjeta?->numero)->toBe(10);
 });
 
+it('registra en la mesa del capturador autenticado e ignora un mesa_id enviado en el cuerpo', function () {
+    ['capturador' => $capturador, 'mesas' => $mesas] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['mesa_id' => $mesas['infantil']->id, 'numero_tarjeta' => 10]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.mesa', 'Mesa Juvenil')
+        ->assertJsonPath('avisos.*.codigo', ['tarjeta_fuera_de_rango']);
+    expect(Pareja::query()->sole()->mesa_id)->toBe($mesas['juvenil']->id);
+});
+
 it('repite el aviso tarjeta_fuera_de_rango al repetir el alta con la misma Idempotency-Key', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
     $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
