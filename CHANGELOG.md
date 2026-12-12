@@ -138,6 +138,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   "Enlace de pantalla pública", para no confundirlo con el token de acceso.
 - Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
 - Recrear la red de Docker una vez por la subred fija: `make down && make up`.
+- `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
+  el mismo filtro de categorías activas que la previsualización.
 
 ### Fixed
 

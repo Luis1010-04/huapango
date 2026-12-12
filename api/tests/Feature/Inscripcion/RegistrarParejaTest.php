@@ -10,6 +10,7 @@ use App\Models\Mesa;
 use App\Models\Pareja;
 use App\Models\Tarjeta;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
@@ -133,6 +134,24 @@ it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y
             'categoria_calculada' => 'juvenil', 'categoria_origen' => 'sistema', 'estado_inscripcion' => 'registrada',
             'origen' => 'api',
         ]);
+});
+
+it('consulta la mesa, el concurso y las categorías una sola vez por alta', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $consultas = [];
+    DB::listen(function (QueryExecuted $consulta) use (&$consultas): void {
+        // Cuenta la búsqueda del contexto; las relaciones que se cargan para la respuesta
+        // ("tabla"."id" in (...)) no son parte de ella.
+        if (preg_match('/^select .* from "(mesas|concursos|categorias)" /', $consulta->sql, $tabla) === 1
+            && ! str_contains($consulta->sql, '"."id" in (')) {
+            $consultas[] = $tabla[1];
+        }
+    });
+
+    $response = registrarPareja($capturador, altaDePareja());
+
+    $response->assertCreated();
+    expect(array_count_values($consultas))->toEqual(['mesas' => 1, 'concursos' => 1, 'categorias' => 1]);
 });
 
 it('registra en Adulto con avisos la pareja de 16 y 18 capturada en la mesa Juvenil (CA-02)', function () {

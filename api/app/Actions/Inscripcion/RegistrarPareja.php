@@ -61,6 +61,9 @@ final class RegistrarPareja
     public function handle(User $capturador, DatosAltaPareja $datos, ?string $idempotencyKey, ?string $ip, ?string $dispositivo): ParejaRegistrada
     {
         return DB::transaction(function () use ($capturador, $datos, $idempotencyKey, $ip, $dispositivo): ParejaRegistrada {
+            // La mesa, el concurso y las categorías activas se leen una sola vez (las mismas de la previsualización).
+            $contexto = $this->previsualizarPareja->contexto($capturador);
+
             if ($idempotencyKey !== null) {
                 // Dos reintentos simultáneos con la misma clave se atienden de uno en uno.
                 DB::select("SELECT pg_advisory_xact_lock(hashtext('alta-pareja:' || ? || ':' || ?))", [$capturador->id, $idempotencyKey]);
@@ -71,22 +74,22 @@ final class RegistrarPareja
                     ->first();
 
                 if ($anterior !== null) {
-                    return $this->repetir($capturador, $anterior, $datos);
+                    return $this->repetir($contexto, $anterior, $datos);
                 }
             }
 
-            return $this->registrar($capturador, $datos, $idempotencyKey, $ip, $dispositivo);
+            return $this->registrar($capturador, $contexto, $datos, $idempotencyKey, $ip, $dispositivo);
         });
     }
 
-    private function registrar(User $capturador, DatosAltaPareja $datos, ?string $idempotencyKey, ?string $ip, ?string $dispositivo): ParejaRegistrada
+    private function registrar(User $capturador, ContextoDeCaptura $contexto, DatosAltaPareja $datos, ?string $idempotencyKey, ?string $ip, ?string $dispositivo): ParejaRegistrada
     {
         [$integrante1, $integrante2] = $datos->integrantes;
-        $resultado = $this->previsualizarPareja->handle($capturador, $integrante1->edad, $integrante2->edad);
+        $resultado = $this->previsualizarPareja->calcular($contexto, $integrante1->edad, $integrante2->edad);
 
-        $mesa = $capturador->mesa()->firstOrFail();
-        $concurso = Concurso::query()->findOrFail($mesa->concurso_id);
-        $categorias = Categoria::query()->where('concurso_id', $concurso->id)->get()->keyBy('clave');
+        $mesa = $contexto->mesa;
+        $concurso = $contexto->concurso;
+        $categorias = $contexto->categorias;
         $estilo = Estilo::query()
             ->where('concurso_id', $concurso->id)
             ->where('clave', $datos->estilo)
@@ -177,7 +180,7 @@ final class RegistrarPareja
     /**
      * La misma clave con los mismos datos devuelve la pareja ya registrada; con otros datos, 409.
      */
-    private function repetir(User $capturador, Pareja $anterior, DatosAltaPareja $datos): ParejaRegistrada
+    private function repetir(ContextoDeCaptura $contexto, Pareja $anterior, DatosAltaPareja $datos): ParejaRegistrada
     {
         $anterior = $this->conRelaciones($anterior);
 
@@ -186,7 +189,7 @@ final class RegistrarPareja
         }
 
         [$integrante1, $integrante2] = $datos->integrantes;
-        $resultado = $this->previsualizarPareja->handle($capturador, $integrante1->edad, $integrante2->edad);
+        $resultado = $this->previsualizarPareja->calcular($contexto, $integrante1->edad, $integrante2->edad);
 
         return new ParejaRegistrada($anterior, $this->avisos($anterior, $resultado), repetida: true);
     }
@@ -308,7 +311,8 @@ final class RegistrarPareja
     }
 
     /**
-     * La validación ya comprobó que la categoría existe en el concurso; si falta, es un error del sistema.
+     * La validación ya comprobó que la categoría existe y está activa en el concurso; si falta, es un
+     * error del sistema.
      */
     private function categoria(?Categoria $categoria): Categoria
     {
