@@ -105,7 +105,7 @@ final class ParejaController extends Controller
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
             .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa, tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
+            .'diferencia_edad, categoria_distinta_a_mesa, tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409.',
         summary: 'Registrar una pareja',
         security: [['sanctum' => []]],
@@ -114,9 +114,9 @@ final class ParejaController extends Controller
         parameters: [
             new OA\Parameter(
                 name: 'Idempotency-Key',
-                description: 'UUID opcional para reintentar sin duplicar. Único por capturador.',
+                description: 'UUID obligatorio, uno nuevo por cada alta: reintentar con el mismo no duplica la pareja. Único por capturador. Sin él o vacío, 422 validacion.',
                 in: 'header',
-                required: false,
+                required: true,
                 schema: new OA\Schema(type: 'string', format: 'uuid', example: '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01'),
             ),
         ],
@@ -136,7 +136,7 @@ final class ParejaController extends Controller
             ),
             new OA\Response(
                 response: 422,
-                description: 'validacion (formato), edad_fuera_de_rango (menor de 6), tarjeta_inexistente, tarjeta_de_reserva (751 a 800, solo el encargado del evento) o tarjeta_ocupada; `errores` dice qué campo. No se registra nada.',
+                description: 'validacion (formato, o falta la Idempotency-Key o viene vacía), edad_fuera_de_rango (menor de 6), tarjeta_inexistente, tarjeta_de_reserva (751 a 800, solo el encargado del evento) o tarjeta_ocupada; `errores` dice qué campo. No se registra nada.',
                 content: new OA\MediaType(
                     mediaType: 'application/problem+json',
                     schema: new OA\Schema(ref: '#/components/schemas/Problema'),

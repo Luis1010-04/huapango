@@ -12,6 +12,7 @@ use App\Models\Tarjeta;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /*
@@ -82,8 +83,8 @@ function integranteDeAlta(string $nombres, string $apellidoPaterno, ?string $ape
 }
 
 /**
- * POST /parejas con el token del usuario (habilidades de su rol, o las dadas) y, si se indica, la
- * Idempotency-Key.
+ * POST /parejas con el token del usuario (habilidades de su rol, o las dadas) y la Idempotency-Key
+ * dada o, si no se indica, una nueva (es obligatoria).
  *
  * @param  array<string, mixed>  $cuerpo
  * @param  list<string>|null  $habilidades
@@ -91,9 +92,10 @@ function integranteDeAlta(string $nombres, string $apellidoPaterno, ?string $ape
 function registrarPareja(User $usuario, array $cuerpo, ?string $idempotencyKey = null, ?array $habilidades = null): TestResponse
 {
     app('auth')->forgetGuards();
-    $encabezados = $idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey];
 
-    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas', $cuerpo, $encabezados);
+    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas', $cuerpo, [
+        'Idempotency-Key' => $idempotencyKey ?? (string) Str::uuid(),
+    ]);
 }
 
 it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y responde 201', function () {
@@ -461,6 +463,19 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'integrante sin nombre' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['nombres' => '']), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.nombres', 'Escribe el nombre del integrante.', null],
     'documento marcado con texto' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['documentos' => ['acta' => 'sí']]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.documentos.acta', 'Cada documento se marca con true o false.', null],
     'firma de tutor con 1' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['firma_tutor' => 1]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.firma_tutor', 'La firma de tutor se marca con true o false.', null],
+]);
+
+it('responde 422 validacion y no registra nada si falta la Idempotency-Key o viene vacía', function (array $encabezados) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = $this->withToken(tokenDe($capturador))->postJson('/api/v1/parejas', altaDePareja(), $encabezados);
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($response->json('errores')['idempotency_key'] ?? null)->toBe(['Falta la cabecera Idempotency-Key: envía un UUID nuevo por cada alta.'])
+        ->and(Pareja::query()->count())->toBe(0);
+})->with([
+    'sin la cabecera' => [[]],
+    'con la cabecera vacía' => [['Idempotency-Key' => '']],
 ]);
 
 it('responde 401 sin token', function () {

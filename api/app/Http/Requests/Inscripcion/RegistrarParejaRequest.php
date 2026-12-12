@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Datos del alta de una pareja (docs/API.md §4). El estilo y la categoría manual se validan contra el
- * concurso de la mesa del capturador. La cabecera Idempotency-Key, si viene, debe ser un UUID. El
+ * concurso de la mesa del capturador. La cabecera Idempotency-Key es obligatoria y debe ser un UUID. El
  * permiso lo exige la ruta (inscripciones.crear con la habilidad registro:escribir).
  */
 final class RegistrarParejaRequest extends FormRequest
@@ -44,7 +44,7 @@ final class RegistrarParejaRequest extends FormRequest
         $concursoId = $usuario instanceof User ? $usuario->mesa?->concurso_id : null;
 
         return [
-            'idempotency_key' => ['nullable', 'uuid'],
+            'idempotency_key' => ['required', 'uuid'],
             'estilo' => ['required', 'string', Rule::exists('estilos', 'clave')->where('concurso_id', $concursoId)->where('activo', true)],
             'integrantes' => ['required', 'array', 'list', 'size:2'],
             'integrantes.*' => ['required', 'array'],
@@ -73,6 +73,7 @@ final class RegistrarParejaRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'idempotency_key.required' => 'Falta la cabecera Idempotency-Key: envía un UUID nuevo por cada alta.',
             'idempotency_key.uuid' => 'La cabecera Idempotency-Key debe ser un UUID.',
             'estilo.required' => 'Elige el estilo.',
             'estilo.string' => 'El estilo debe ser la clave del catálogo.',
@@ -119,11 +120,12 @@ final class RegistrarParejaRequest extends FormRequest
         ];
     }
 
-    public function idempotencyKey(): ?string
+    /**
+     * La Idempotency-Key ya validada (obligatoria), en minúsculas.
+     */
+    public function idempotencyKey(): string
     {
-        $clave = $this->validated('idempotency_key');
-
-        return is_string($clave) ? strtolower($clave) : null;
+        return $this->string('idempotency_key')->lower()->value();
     }
 
     public function datos(): DatosAltaPareja

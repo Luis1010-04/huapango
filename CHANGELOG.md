@@ -105,8 +105,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `tarjeta_ocupada`), el folio y la bitácora (`inscripcion.pareja_registrada`), en una transacción. Categoría
   manual con observación obligatoria (CA-03). Avisos `tarjeta_fuera_de_rango` (la tarjeta no es del rango de la
   mesa del capturador) y `nombre_duplicado`, además de los de la categoría.
-  `Idempotency-Key` opcional: la misma clave con los mismos datos devuelve la pareja ya registrada (200); con
-  otros, `409 idempotencia_en_conflicto`. Prueba de concurrencia: 6 altas simultáneas con la misma tarjeta, gana una.
+  `Idempotency-Key` obligatoria (sin ella o vacía, `422 validacion`): la misma clave con los mismos datos devuelve
+  la pareja ya registrada (200); con otros, `409 idempotencia_en_conflicto`. Prueba de concurrencia: 6 altas
+  simultáneas con la misma tarjeta, gana una.
 - Prueba de que la mesa de la pareja sale del usuario autenticado: un `mesa_id` en el cuerpo del alta se ignora
   y tampoco cambia el aviso `tarjeta_fuera_de_rango`.
 
