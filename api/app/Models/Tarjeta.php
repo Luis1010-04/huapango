@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Tarjeta preimpresa. mesa_id nulo = reserva central (asignable solo por encargado_evento).
+ * Tarjeta preimpresa. mesa_id es la mesa a la que se repartió (nulo: ninguna, como las de la reserva).
+ * Si es de la reserva central no lo dice mesa_id sino el rango del concurso (Concurso::esDeReserva).
  * No tiene estado: está ocupada si una pareja ACTIVA la tiene (índice único parcial en parejas).
  */
 #[Table('tarjetas')]
@@ -31,11 +32,6 @@ class Tarjeta extends Model
         return [
             'numero' => 'integer',
         ];
-    }
-
-    public function esReserva(): bool
-    {
-        return $this->mesa_id === null;
     }
 
     /**

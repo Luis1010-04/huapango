@@ -40,6 +40,19 @@ class Concurso extends Model
     }
 
     /**
+     * Si el número es de la reserva central (reserva_desde–reserva_hasta, extremos incluidos), que solo
+     * asigna encargado_evento. Es la única fuente: el mesa_id de la tarjeta no cuenta. Los triggers de
+     * mesas impiden que un rango de mesa la invada.
+     */
+    public function esDeReserva(int $numero): bool
+    {
+        return $this->reserva_desde !== null
+            && $this->reserva_hasta !== null
+            && $numero >= $this->reserva_desde
+            && $numero <= $this->reserva_hasta;
+    }
+
+    /**
      * @return HasMany<Estilo, $this>
      */
     public function estilos(): HasMany

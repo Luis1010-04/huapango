@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Tarjetas preimpresas, una fila por número. mesa_id nulo = reserva central (asignable solo por
- * encargado_evento; la regla va en la aplicación). Sin estado ni "anulada": que una tarjeta esté
- * ocupada lo decide el índice único parcial de parejas (una sola pareja ACTIVA por tarjeta).
+ * Tarjetas preimpresas, una fila por número. mesa_id es la mesa a la que se repartió (nulo: ninguna,
+ * como las de la reserva central). Qué números son de la reserva lo decide el rango del concurso
+ * (concursos.reserva_desde–reserva_hasta), no mesa_id; solo los asigna encargado_evento (regla de la
+ * aplicación). Sin estado ni "anulada": que una tarjeta esté ocupada lo decide el índice único parcial
+ * de parejas (una sola pareja ACTIVA por tarjeta).
  */
 return new class extends Migration
 {
@@ -18,7 +20,7 @@ return new class extends Migration
             $table->id()->generatedAs();
             $table->foreignId('concurso_id')->constrained('concursos');
             $table->integer('numero');
-            $table->bigInteger('mesa_id')->nullable()->comment('Nulo = reserva central');
+            $table->bigInteger('mesa_id')->nullable()->comment('Mesa a la que se repartió; nulo = ninguna. La reserva la decide el rango del concurso');
             $table->timestampsTz();
 
             $table->unique(['concurso_id', 'numero']);

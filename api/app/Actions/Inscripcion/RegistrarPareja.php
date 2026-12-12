@@ -199,7 +199,9 @@ final class RegistrarPareja
 
     /**
      * La tarjeta del número, bloqueada, si existe en el concurso, no es de la reserva central y ninguna
-     * pareja activa la tiene. Puede ser del rango de cualquier mesa.
+     * pareja activa la tiene. Puede ser del rango de cualquier mesa. La reserva la decide el rango del
+     * concurso (Concurso::esDeReserva), no el mesa_id de la tarjeta, que puede haber quedado de un rango
+     * anterior.
      *
      * @throws TarjetaNoDisponible
      */
@@ -215,7 +217,7 @@ final class RegistrarPareja
             throw TarjetaNoDisponible::inexistente($numero);
         }
 
-        if ($tarjeta->esReserva()) {
+        if ($concurso->esDeReserva($numero)) {
             throw TarjetaNoDisponible::deReserva($numero);
         }
 

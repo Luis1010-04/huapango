@@ -143,6 +143,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- La reserva central tiene una sola fuente: `POST /parejas` decide si un número es de la reserva con el rango
+  del concurso (`reserva_desde`–`reserva_hasta`, protegido por triggers), no con `tarjetas.mesa_id IS NULL`.
+  Si Adulto pasa a 501–700 y la reserva a 701–800, las tarjetas 701–750 que conservan la mesa de Adulto dan
+  `422 tarjeta_de_reserva`; antes el capturador podía usarlas.
 - `POST /parejas` reconoce que el índice de la tarjeta activa ganó a otra alta por el SQLSTATE `23505` y el
   nombre de la restricción en el mensaje del servidor. Antes buscaba el nombre en todo el mensaje de la
   excepción, que incluye los datos enviados: unas observaciones con ese texto convertían otra violación de

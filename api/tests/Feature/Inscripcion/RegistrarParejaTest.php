@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * Concurso 2027 con el estilo "huasteco", las tarjetas 251 y 252 (mesa Juvenil), 10 (mesa Infantil)
- * y 760 (reserva central), y un capturador de la mesa Juvenil.
+ * y 760 (sin mesa, en la reserva central 751–800 del concurso), y un capturador de la mesa Juvenil.
  *
  * @return array{capturador: User, concurso: Concurso, mesas: array<string, Mesa>}
  */
@@ -308,6 +308,55 @@ it('rechaza con 422 tarjeta_de_reserva un número de la reserva central y no gua
         ->assertJsonPath('errores', ['numero_tarjeta' => ['La tarjeta 760 es de la reserva central; toma otra.']]);
     expect(Pareja::query()->count())->toBe(0)
         ->and(Bitacora::query()->count())->toBe(0);
+});
+
+/**
+ * Adulto pasa a 501–700 y la reserva del concurso a 701–800 (los triggers lo permiten en ese orden).
+ * Las tarjetas que ya existían conservan el mesa_id de Adulto: el seeder no las corrige.
+ *
+ * @param  array{capturador: User, concurso: Concurso, mesas: array<string, Mesa>}  $escenario
+ */
+function reservaTomaElFinalDeAdulto(array $escenario): void
+{
+    $escenario['mesas']['adulto']->update(['tarjeta_hasta' => 700]);
+    $escenario['concurso']->update(['reserva_desde' => 701, 'reserva_hasta' => 800]);
+}
+
+it('rechaza con 422 tarjeta_de_reserva un número que pasó a la reserva aunque su tarjeta siga en Adulto', function (int $numero) {
+    $escenario = escenarioDeAlta();
+    reservaTomaElFinalDeAdulto($escenario);
+    Tarjeta::factory()->deMesa($escenario['mesas']['adulto'])->create(['numero' => $numero]);
+    $capturadorDeAdulto = User::factory()->capturador($escenario['mesas']['adulto'])->create();
+
+    $response = registrarPareja($capturadorDeAdulto, altaDePareja(['numero_tarjeta' => $numero]));
+
+    $response->assertUnprocessable()
+        ->assertJsonPath('codigo', 'tarjeta_de_reserva')
+        ->assertJsonPath('errores', ['numero_tarjeta' => ["La tarjeta {$numero} es de la reserva central; toma otra."]]);
+    expect(Pareja::query()->count())->toBe(0);
+})->with([
+    'primero de la nueva reserva' => [701],
+    'último que era de Adulto' => [750],
+]);
+
+it('acepta el último número que sigue en el rango de Adulto, junto a la nueva reserva', function () {
+    $escenario = escenarioDeAlta();
+    reservaTomaElFinalDeAdulto($escenario);
+    Tarjeta::factory()->deMesa($escenario['mesas']['adulto'])->create(['numero' => 700]);
+    $capturadorDeAdulto = User::factory()->capturador($escenario['mesas']['adulto'])->create();
+
+    $response = registrarPareja($capturadorDeAdulto, altaDePareja(['numero_tarjeta' => 700]));
+
+    $response->assertCreated()->assertJsonPath('data.numero_tarjeta', 700);
+});
+
+it('acepta una tarjeta sin mesa que ya no es de la reserva', function () {
+    ['capturador' => $capturador, 'concurso' => $concurso] = escenarioDeAlta();
+    $concurso->update(['reserva_desde' => 761, 'reserva_hasta' => 800]);
+
+    $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 760]));
+
+    $response->assertCreated()->assertJsonPath('data.numero_tarjeta', 760);
 });
 
 it('avisa si un integrante se llama igual que otro inscrito, sin importar acentos ni mayúsculas', function () {

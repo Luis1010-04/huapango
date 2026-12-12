@@ -101,14 +101,15 @@ function intentarLogin(string $username, string $pin, string $dispositivo = 'tab
 
 /**
  * Concurso con las categorías de 2027 (Infantil 6–12, Juvenil 13–17, Adulto 18+), diferencia máxima
- * de 4 años y una mesa por categoría con sus rangos de tarjetas (1–250, 251–500, 501–750). Devuelve
- * las mesas por clave de categoría. Las tarjetas no se crean: cada prueba crea las que usa.
+ * de 4 años, la reserva central 751–800 y una mesa por categoría con sus rangos de tarjetas (1–250,
+ * 251–500, 501–750). Devuelve las mesas por clave de categoría. Las tarjetas no se crean: cada prueba
+ * crea las que usa.
  *
  * @return array<string, Mesa>
  */
 function mesasDeUnConcurso2027(): array
 {
-    $concurso = Concurso::factory()->create(['diferencia_edad_maxima' => 4]);
+    $concurso = Concurso::factory()->conReserva(751, 800)->create(['diferencia_edad_maxima' => 4]);
     $mesas = [];
 
     foreach ([
