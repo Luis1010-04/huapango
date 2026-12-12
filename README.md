@@ -155,6 +155,7 @@ Abre Claude Code en la **raíz del monorepo** con el perfil `dev` levantado.
 | [`docs/GLOSARIO.md`](docs/GLOSARIO.md) | Significado de los términos |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Diseño de la base de datos |
 | [`docs/API.md`](docs/API.md) | Endpoints del ciclo 1 |
+| [`docs/PREREGISTRO-CSV.md`](docs/PREREGISTRO-CSV.md) | Formulario de Google y contrato del CSV de pre-registro (propuesta) |
 | [`docs/ENTORNO.md`](docs/ENTORNO.md) | Entorno, Docker, `make`, CI |
 | [`docs/adr/`](docs/adr/) | Decisiones técnicas |
 | [`docs/convocatoria/`](docs/convocatoria/LEEME.md) | Convocatoria 2027 (reglas del concurso) |

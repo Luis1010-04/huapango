@@ -29,6 +29,7 @@ Versión 1.0 · 28-nov-2026 · Alineado con `SRS.md` v1.2 y la convocatoria del 
 | **Pre-registro** | Registro en línea (Google Forms) hecho antes del evento. Llega al sistema como archivo CSV, sin número de tarjeta. |
 | **CSV** | Archivo de texto con datos en columnas, que abre Excel. Se usa para importar el pre-registro y para exportar los certificados. |
 | **Hoja de pre-registro** | Comprobante impreso del formulario en línea que la pareja lleva a la mesa. |
+| **Importación del pre-registro** | Carga del CSV del formulario. Cada fila resulta **válida**, **dudosa** (se importa con avisos para revisarla), **duplicada** (ya estaba; no se importa) o **con error** (no se importa). Ver [`PREREGISTRO-CSV.md`](PREREGISTRO-CSV.md). |
 | **Mesa de inscripción** | Puesto donde se registra a las parejas. Hay **tres, una por categoría**; el estilo se elige en el formulario. |
 | **Capturador (CAP)** | Persona que atiende una mesa y registra a las parejas. |
 | **Tarjeta** | Tarjeta física preimpresa con el **número de pareja**. La portan los participantes y es la identificación en todo el evento. |
