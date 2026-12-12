@@ -1,6 +1,6 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.4 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
+Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.5 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
 Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` (y los esquemas compartidos en `Componentes.php`) y se genera con `make docs`. Implementado: acceso (§3, "Acceso") y autorización (§6); el resto es contrato de diseño.
 
 ## 1. Convenciones
@@ -82,7 +82,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 ### Parejas
 | Método | Ruta | Rol | Permiso | Descripción |
 |---|---|---|---|---|
-| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | (implementado) **No guarda.** Calcula categoría, promedio, diferencia y avisos con los mismos datos del alta (§4.1). Hoy recibe solo las edades; la tarjeta se valida en el alta (T7). |
+| POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | (implementado) **No guarda.** Calcula categoría, promedio, diferencia y avisos con los mismos datos del alta (§4.1). Hoy recibe las edades y, opcional, el número de tarjeta (solo para el aviso `tarjeta_fuera_de_rango`); la tarjeta se valida en el alta. |
 | POST | `/parejas` | Capturador | `inscripciones.crear` | (implementado) Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos` (§4). |
 | GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
 | GET | `/parejas/{folio}` | Capturador | `inscripciones.ver` | Detalle. |
@@ -105,10 +105,10 @@ Campos:
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
 2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto). Equivale siempre a la categoría del mayor (el promedio nunca supera su edad), y así la calcula `App\Domain\Inscripcion\CalculadoraCategoria`; también cubre el promedio que no cae en ningún rango (12 y 13 dan 12.5 → Juvenil). Las categorías son las activas del concurso de la mesa del capturador.
-3. La tarjeta debe existir, estar `libre` (ninguna pareja **activa** la tiene) y no ser de la reserva central; si no, `422` (`tarjeta_inexistente`, `tarjeta_de_reserva` o `tarjeta_ocupada`, en ese orden) y **no se registra nada**. Un número es de la reserva si cae en el rango del concurso (`reserva_desde`–`reserva_hasta`), sin importar el `mesa_id` de su tarjeta ([`DATABASE.md`](DATABASE.md) §4, `tarjetas`). Puede ser del rango de cualquier mesa, sin aviso (RF-INS-13). Los números de la reserva central (751–800) solo los asigna `encargado_evento` (su endpoint está pendiente). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
+3. La tarjeta debe existir, estar `libre` (ninguna pareja **activa** la tiene) y no ser de la reserva central; si no, `422` (`tarjeta_inexistente`, `tarjeta_de_reserva` o `tarjeta_ocupada`, en ese orden) y **no se registra nada**. Un número es de la reserva si cae en el rango del concurso (`reserva_desde`–`reserva_hasta`), sin importar el `mesa_id` de su tarjeta ([`DATABASE.md`](DATABASE.md) §4, `tarjetas`). Puede ser del rango de cualquier mesa: si no es del rango de la mesa del capturador, se registra con el aviso `tarjeta_fuera_de_rango` (RF-INS-13). Los números de la reserva central (751–800) solo los asigna `encargado_evento` (su endpoint está pendiente). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 
-**Avisos posibles:** `categoria_del_mayor` (la categoría del promedio es otra; se tomó la del integrante mayor, RF-INS-06), `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa` ("Esta pareja corresponde a Adulto, llévala a la mesa Adulto", RF-INS-07).
+**Avisos posibles:** `categoria_del_mayor` (la categoría del promedio es otra; se tomó la del integrante mayor, RF-INS-06), `diferencia_edad` (más de 4 años), `nombre_duplicado` (coincidencia con otra pareja), `categoria_distinta_a_mesa` ("Esta pareja corresponde a Adulto, llévala a la mesa Adulto", RF-INS-07), `tarjeta_fuera_de_rango` ("La tarjeta 10 no es del rango de Mesa Juvenil (251 a 500); confirma el número.", RF-INS-13). Este último compara el `mesa_id` de la tarjeta con la mesa del **usuario autenticado**, nunca con datos del cuerpo; una tarjeta sin mesa también avisa.
 
 Detalles de la implementación:
 - **Formato:** `edad` y `numero_tarjeta` son enteros (no texto). `documentos` (cada marca) y `firma_tutor` son `true` o `false`; omitidos valen `false` (se completan al verificar documentos). `telefono` acepta números, espacios, `+`, guiones y paréntesis. El estilo y `categoria_manual` deben estar activos en el catálogo del concurso de la mesa.
@@ -119,9 +119,9 @@ Detalles de la implementación:
 - **Bitácora:** `inscripcion.pareja_registrada` (ver [`DATABASE.md`](DATABASE.md) §4).
 
 ### 4.1 Previsualización (`POST /parejas/previsualizacion`, implementada)
-**No guarda nada.** Recibe la misma forma que el alta; hoy solo usa `integrantes` (exactamente 2) con su `edad` (entero de 0 a 120, no texto). La validación de la tarjeta y los demás campos llegan con el alta (T7).
+**No guarda nada.** Recibe la misma forma que el alta; hoy usa `integrantes` (exactamente 2) con su `edad` (entero de 0 a 120, no texto) y, opcional, `numero_tarjeta` (entero). El número solo sirve para el aviso `tarjeta_fuera_de_rango`: si la tarjeta existe en el concurso y no es del rango de la mesa del capturador. Un número que no existe, de la reserva u ocupado no da error aquí; lo rechaza el alta.
 
-- `200`: `{"data": {"categoria_sugerida", "promedio_edad", "diferencia_edad", "categoria_mesa", "coincide_con_mesa", "integrantes", "avisos"}}`. Las categorías van como `{"clave", "nombre"}`. `integrantes` va en el orden recibido, cada uno con `edad`, su `categoria` y `fuera_de_categoria` (no cabe en la categoría sugerida, como el de 12 años en una pareja Juvenil). Avisos de esta etapa: `categoria_del_mayor`, `diferencia_edad` y `categoria_distinta_a_mesa`.
+- `200`: `{"data": {"categoria_sugerida", "promedio_edad", "diferencia_edad", "categoria_mesa", "coincide_con_mesa", "integrantes", "avisos"}}`. Las categorías van como `{"clave", "nombre"}`. `integrantes` va en el orden recibido, cada uno con `edad`, su `categoria` y `fuera_de_categoria` (no cabe en la categoría sugerida, como el de 12 años en una pareja Juvenil). Avisos de esta etapa: `categoria_del_mayor`, `diferencia_edad`, `categoria_distinta_a_mesa` y, si vino el número, `tarjeta_fuera_de_rango`.
 - `422 edad_fuera_de_rango` (regla 1): `errores` nombra a cada integrante que falla, por ejemplo `{"integrantes.0.edad": ["La edad mínima para inscribirse es de 6 años."]}`.
 - `422 validacion`: formato inválido (faltan integrantes, no son 2, edad no entera o fuera de 0 a 120), con el mensaje por campo.
 - `401` sin token; `403 sin_permiso` para cualquier rol que no sea capturador o un token sin `registro:escribir`.

@@ -38,7 +38,7 @@ use LogicException;
  * 3. Tarjeta: la fila se bloquea (FOR UPDATE) para que dos altas con el mismo número se atiendan de
  *    una en una; inexistente, de la reserva central (solo la asigna ENC, RF-INS-14) u ocupada por una
  *    pareja activa → 422 y no se registra nada. Cualquier otro número libre vale, aunque sea del rango
- *    de otra mesa (RF-INS-13).
+ *    de otra mesa: entonces avisa tarjeta_fuera_de_rango, sin bloquear (RF-INS-13).
  * 4. Folio (GenerarFolio), pareja, sus dos integrantes y la bitácora.
  *
  * Con Idempotency-Key, la misma clave del mismo capturador con los mismos datos devuelve la pareja ya
@@ -177,7 +177,7 @@ final class RegistrarPareja
             origen: OrigenEvento::Api,
         );
 
-        return new ParejaRegistrada($this->conRelaciones($pareja), $this->avisos($pareja, $resultado), repetida: false);
+        return new ParejaRegistrada($this->conRelaciones($pareja), $this->avisos($contexto, $pareja, $resultado), repetida: false);
     }
 
     /**
@@ -194,7 +194,7 @@ final class RegistrarPareja
         [$integrante1, $integrante2] = $datos->integrantes;
         $resultado = $this->previsualizarPareja->calcular($contexto, $integrante1->edad, $integrante2->edad);
 
-        return new ParejaRegistrada($anterior, $this->avisos($anterior, $resultado), repetida: true);
+        return new ParejaRegistrada($anterior, $this->avisos($contexto, $anterior, $resultado), repetida: true);
     }
 
     /**
@@ -234,15 +234,21 @@ final class RegistrarPareja
     }
 
     /**
-     * Avisos de la pareja ya guardada: los de la categoría y los integrantes que se llaman igual que
-     * otro de una pareja activa del concurso (cualquier mesa).
+     * Avisos de la pareja ya guardada: los de la categoría, la tarjeta que no es del rango de la mesa
+     * del capturador y los integrantes que se llaman igual que otro de una pareja activa del concurso
+     * (cualquier mesa).
      *
      * @return list<Aviso>
      */
-    private function avisos(Pareja $pareja, ResultadoCategoria $resultado): array
+    private function avisos(ContextoDeCaptura $contexto, Pareja $pareja, ResultadoCategoria $resultado): array
     {
         $pareja = $this->conRelaciones($pareja);
         $avisos = $resultado->avisos;
+
+        $avisoDeTarjeta = $pareja->tarjeta === null ? null : $this->previsualizarPareja->avisoDeTarjeta($contexto, $pareja->tarjeta);
+        if ($avisoDeTarjeta !== null) {
+            $avisos[] = $avisoDeTarjeta;
+        }
 
         foreach ($pareja->integrantes as $integrante) {
             $duplicado = Integrante::query()

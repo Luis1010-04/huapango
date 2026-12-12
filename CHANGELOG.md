@@ -97,12 +97,14 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `categoria_del_mayor`, `diferencia_edad` y `categoria_distinta_a_mesa`; una edad sin categoría (menor de 6)
   rechaza la pareja. Las categorías vienen de la base, no del código.
 - `POST /api/v1/parejas/previsualizacion` (capturador, `inscripciones.crear`): calcula la categoría con las del
-  concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante.
+  concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante. Con
+  `numero_tarjeta` opcional, avisa `tarjeta_fuera_de_rango` si la tarjeta existe y no es del rango de su mesa.
 - Los errores propios del API pueden traer `errores` por campo, como la validación.
 - `POST /api/v1/parejas` (capturador, `inscripciones.crear`): alta de la pareja en su mesa con sus dos
   integrantes, la tarjeta (bloqueada `FOR UPDATE`; `422 tarjeta_inexistente`, `tarjeta_de_reserva` o
   `tarjeta_ocupada`), el folio y la bitácora (`inscripcion.pareja_registrada`), en una transacción. Categoría
-  manual con observación obligatoria (CA-03). Aviso `nombre_duplicado`, además de los de la categoría.
+  manual con observación obligatoria (CA-03). Avisos `tarjeta_fuera_de_rango` (la tarjeta no es del rango de la
+  mesa del capturador) y `nombre_duplicado`, además de los de la categoría.
   `Idempotency-Key` opcional: la misma clave con los mismos datos devuelve la pareja ya registrada (200); con
   otros, `409 idempotencia_en_conflicto`. Prueba de concurrencia: 6 altas simultáneas con la misma tarjeta, gana una.
 
@@ -131,6 +133,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - SRS v1.4 (RF-INS-13, RF-INS-14): cualquier mesa usa cualquier número libre, aunque sea del rango de otra,
   sin aviso (se quita `tarjeta_fuera_de_rango`). Un número de la reserva central se rechaza con
   `422 tarjeta_de_reserva` y la pareja no se registra; antes era un aviso.
+- SRS v1.5 (RF-INS-13, RF-INS-14): un número libre que no es del rango de la mesa del capturador se acepta con
+  el aviso `tarjeta_fuera_de_rango`, que no bloquea; en v1.4 era sin aviso. `API.md` y `DATABASE.md` citan v1.5.
 - SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
   edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
 - El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7; y en

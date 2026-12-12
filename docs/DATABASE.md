@@ -1,6 +1,6 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.4 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.5 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
 Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Este documento describe el esquema implementado; las pruebas que lo demuestran están en `api/tests/Feature/BaseDeDatos/`, `api/tests/Feature/CatalogoSeederTest.php` y `api/tests/Concurrencia/`.
 
 ## 1. Convenciones
@@ -77,7 +77,7 @@ Tabla estándar de Sanctum. `name` = nombre del dispositivo (`device_name` del l
 
 ### tarjetas
 `id`, `concurso_id`, `numero`, `mesa_id` (mesa a la que se repartió; nulo = ninguna, como las de la reserva central), timestamps. Único `(concurso_id, numero)`; `numero >= 1`; la mesa es del mismo concurso.
-**Qué números son de la reserva central lo decide solo el concurso** (`reserva_desde`–`reserva_hasta`, que los triggers de `mesas` protegen), no `mesa_id`. Si cambian los rangos y una tarjeta conserva el `mesa_id` de su rango anterior, un número que ya cae en la reserva se sigue rechazando al capturador (`422 tarjeta_de_reserva`), y uno sin mesa que ya no es de la reserva se acepta.
+**Qué números son de la reserva central lo decide solo el concurso** (`reserva_desde`–`reserva_hasta`, que los triggers de `mesas` protegen), no `mesa_id`. Si cambian los rangos y una tarjeta conserva el `mesa_id` de su rango anterior, un número que ya cae en la reserva se sigue rechazando al capturador (`422 tarjeta_de_reserva`), y uno sin mesa que ya no es de la reserva se acepta. `mesa_id` solo decide el aviso `tarjeta_fuera_de_rango` del alta (la tarjeta no se repartió a la mesa del capturador).
 Las **crea el seeder**, una fila por número que falte: los de cada mesa según su rango guardado en `mesas` y los de la **reserva central** guardada en `concursos` (`mesa_id` nulo; asignable **solo por `encargado_evento`**, regla que va en la aplicación). El seeder **no modifica las tarjetas existentes**: si se edita el rango de una mesa, volver a correrlo solo crea los números nuevos y **avisa por consola**, sin corregirlas, de las tarjetas cuyo `mesa_id` ya no coincide. Regenerar las tarjetas será un **comando explícito posterior** (§10).
 **Sin estado ni "anulada"**: una tarjeta está ocupada si una pareja **activa** la tiene (índice único parcial en `parejas`). No existe número "quemado": si la pareja se da de baja, su número se libera.
 
@@ -184,7 +184,7 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 - **Cadena de hash de la bitácora** (`hash_anterior`, `hash`), resistente a inserciones concurrentes con `pg_advisory_xact_lock` por concurso.
 - **Reserva central solo para `encargado_evento`**: regla de la acción de alta o corrección.
 - **Escritura en bitácora** de altas, correcciones de tarjeta, cambios de categoría y de estado: la harán las acciones de cada endpoint.
-- **Regenerar tarjetas** después de cambiar el rango de una mesa: será un comando explícito (no el seeder). Hoy ninguna restricción de la base obliga a que cada tarjeta caiga en el rango de su mesa: el seeder las crea así y avisa, sin corregir, de las que ya no coinciden. Un `mesa_id` desfasado ya no afecta a la reserva central, que se decide con el rango del concurso (§4, `tarjetas`).
+- **Regenerar tarjetas** después de cambiar el rango de una mesa: será un comando explícito (no el seeder). Hoy ninguna restricción de la base obliga a que cada tarjeta caiga en el rango de su mesa: el seeder las crea así y avisa, sin corregir, de las que ya no coinciden. Un `mesa_id` desfasado ya no afecta a la reserva central, que se decide con el rango del concurso (§4, `tarjetas`); solo puede dar o quitar el aviso `tarjeta_fuera_de_rango`.
 - **Rol de base de datos sin superusuario** para la aplicación (§12): se trata en una tarea aparte. Hasta entonces, los triggers de solo inserción protegen de errores, no de alguien con acceso de superusuario.
 
 ## 11. Fuera de este ciclo (se prevé el espacio)

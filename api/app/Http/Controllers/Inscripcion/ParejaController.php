@@ -32,7 +32,8 @@ final class ParejaController extends Controller
         description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). **No guarda nada.** '
             .'Calcula la categoría de la pareja con las categorías del concurso de su mesa: la del integrante mayor '
             .'(RF-INS-06), con el promedio y la diferencia de edad. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad y categoria_distinta_a_mesa. Un integrante menor que la edad mínima (6) da 422 '
+            .'diferencia_edad, categoria_distinta_a_mesa y, si viene numero_tarjeta y la tarjeta existe pero no es '
+            .'del rango de su mesa, tarjeta_fuera_de_rango. Un integrante menor que la edad mínima (6) da 422 '
             .'edad_fuera_de_rango. Recibe la misma forma que el alta; la tarjeta se valida en el alta.',
         summary: 'Previsualizar la categoría de una pareja',
         security: [['sanctum' => []]],
@@ -49,8 +50,15 @@ final class ParejaController extends Controller
                     maxItems: 2,
                     minItems: 2,
                 ),
+                new OA\Property(
+                    property: 'numero_tarjeta',
+                    description: 'Opcional. Solo para avisar tarjeta_fuera_de_rango si la tarjeta no es del rango de su mesa; no se valida aquí.',
+                    type: 'integer',
+                    nullable: true,
+                    example: 10,
+                ),
             ],
-            example: ['integrantes' => [['edad' => 16], ['edad' => 18]]],
+            example: ['integrantes' => [['edad' => 16], ['edad' => 18]], 'numero_tarjeta' => 10],
         )),
         tags: ['Parejas'],
         responses: [
@@ -82,7 +90,12 @@ final class ParejaController extends Controller
     {
         [$edad1, $edad2] = $request->edades();
 
-        return new PrevisualizacionParejaResource($previsualizarPareja->handle($this->usuarioAutenticado($request), $edad1, $edad2));
+        return new PrevisualizacionParejaResource($previsualizarPareja->handle(
+            $this->usuarioAutenticado($request),
+            $edad1,
+            $edad2,
+            $request->numeroTarjeta(),
+        ));
     }
 
     #[OA\Post(
@@ -92,7 +105,7 @@ final class ParejaController extends Controller
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
             .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
+            .'diferencia_edad, categoria_distinta_a_mesa, tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Con Idempotency-Key, repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409.',
         summary: 'Registrar una pareja',
         security: [['sanctum' => []]],

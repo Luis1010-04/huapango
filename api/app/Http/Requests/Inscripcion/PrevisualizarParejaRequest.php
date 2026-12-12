@@ -7,12 +7,15 @@ namespace App\Http\Requests\Inscripcion;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Datos de la previsualización (docs/API.md §4): la misma forma que el alta, por ahora solo con la
- * edad de cada integrante; el alta (T7) agrega nombres, documentos, estilo y tarjeta. El permiso lo
- * exige la ruta (inscripciones.crear con la habilidad registro:escribir).
+ * Datos de la previsualización (docs/API.md §4.1): la misma forma que el alta, por ahora con la edad
+ * de cada integrante y, opcional, el número de tarjeta (solo para el aviso tarjeta_fuera_de_rango). El
+ * permiso lo exige la ruta (inscripciones.crear con la habilidad registro:escribir).
  */
 final class PrevisualizarParejaRequest extends FormRequest
 {
+    /** El mayor número que cabe en tarjetas.numero (integer), como en el alta. */
+    private const NUMERO_TARJETA_MAXIMO = 2_147_483_647;
+
     public function authorize(): bool
     {
         return true;
@@ -28,6 +31,7 @@ final class PrevisualizarParejaRequest extends FormRequest
             'integrantes.*' => ['required', 'array'],
             // Número entero (no texto) entre 0 y 120, como lo exige la base.
             'integrantes.*.edad' => ['required', 'integer:strict', 'between:0,120'],
+            'numero_tarjeta' => ['nullable', 'integer:strict', 'min:1', 'max:'.self::NUMERO_TARJETA_MAXIMO],
         ];
     }
 
@@ -46,7 +50,20 @@ final class PrevisualizarParejaRequest extends FormRequest
             'integrantes.*.edad.required' => 'Falta la edad del integrante.',
             'integrantes.*.edad.integer' => 'La edad debe ser un número entero de años.',
             'integrantes.*.edad.between' => 'La edad debe estar entre 0 y 120 años.',
+            'numero_tarjeta.integer' => 'El número de tarjeta debe ser un número entero.',
+            'numero_tarjeta.min' => 'El número de tarjeta debe ser mayor que 0.',
+            'numero_tarjeta.max' => 'El número de tarjeta no existe en el concurso.',
         ];
+    }
+
+    /**
+     * El número de tarjeta, si vino.
+     */
+    public function numeroTarjeta(): ?int
+    {
+        $numero = $this->validated('numero_tarjeta');
+
+        return is_int($numero) ? $numero : null;
     }
 
     /**

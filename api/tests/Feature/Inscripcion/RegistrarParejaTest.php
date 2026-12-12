@@ -288,14 +288,28 @@ it('acepta la tarjeta de una pareja dada de baja', function () {
     $response->assertCreated()->assertJsonPath('data.numero_tarjeta', 251);
 });
 
-it('registra sin aviso una tarjeta del rango de otra mesa', function () {
+it('registra con el aviso tarjeta_fuera_de_rango una tarjeta del rango de otra mesa', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
 
     $response = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 10]));
 
     $response->assertCreated()
         ->assertJsonPath('data.numero_tarjeta', 10)
-        ->assertJsonPath('avisos', []);
+        ->assertJsonPath('avisos', [[
+            'codigo' => 'tarjeta_fuera_de_rango',
+            'mensaje' => 'La tarjeta 10 no es del rango de Mesa Juvenil (251 a 500); confirma el número.',
+        ]]);
+    expect(Pareja::query()->sole()->tarjeta?->numero)->toBe(10);
+});
+
+it('repite el aviso tarjeta_fuera_de_rango al repetir el alta con la misma Idempotency-Key', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 10]), $clave)->assertCreated();
+
+    $repetida = registrarPareja($capturador, altaDePareja(['numero_tarjeta' => 10]), $clave);
+
+    $repetida->assertOk()->assertJsonPath('avisos.*.codigo', ['tarjeta_fuera_de_rango']);
 });
 
 it('rechaza con 422 tarjeta_de_reserva un número de la reserva central y no guarda nada', function () {

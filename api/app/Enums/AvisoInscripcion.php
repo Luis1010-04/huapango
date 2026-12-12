@@ -21,4 +21,7 @@ enum AvisoInscripcion: string
 
     /** Otro integrante de una pareja activa del concurso se llama igual, en cualquier mesa (RF-INS-12). */
     case NombreDuplicado = 'nombre_duplicado';
+
+    /** La tarjeta no se repartió a la mesa del capturador: es del rango de otra mesa o de ninguna (RF-INS-13). */
+    case TarjetaFueraDeRango = 'tarjeta_fuera_de_rango';
 }

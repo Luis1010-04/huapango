@@ -4,6 +4,7 @@ use App\Enums\Rol;
 use App\Models\Categoria;
 use App\Models\Concurso;
 use App\Models\Mesa;
+use App\Models\Tarjeta;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 
@@ -14,16 +15,21 @@ use Illuminate\Testing\TestResponse;
  */
 
 /**
- * POST /parejas/previsualizacion con el token del usuario (habilidades de su rol, o las dadas).
+ * POST /parejas/previsualizacion con el token del usuario (habilidades de su rol, o las dadas) y, si
+ * se indica, el número de tarjeta.
  *
  * @param  list<int>  $edades
  * @param  list<string>|null  $habilidades
  */
-function previsualizarPareja(User $usuario, array $edades, ?array $habilidades = null): TestResponse
+function previsualizarPareja(User $usuario, array $edades, ?array $habilidades = null, ?int $numeroTarjeta = null): TestResponse
 {
-    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas/previsualizacion', [
-        'integrantes' => array_map(fn (int $edad) => ['edad' => $edad], $edades),
-    ]);
+    $cuerpo = ['integrantes' => array_map(fn (int $edad) => ['edad' => $edad], $edades)];
+
+    if ($numeroTarjeta !== null) {
+        $cuerpo['numero_tarjeta'] = $numeroTarjeta;
+    }
+
+    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas/previsualizacion', $cuerpo);
 }
 
 it('da Adulto con aviso si la pareja de 16 y 18 se captura en la mesa Juvenil (CA-02)', function () {
@@ -64,6 +70,24 @@ it('avisa la diferencia de edad sin rechazar y marca al integrante fuera de la c
         ]);
 });
 
+it('avisa tarjeta_fuera_de_rango solo si la tarjeta existe y no es del rango de su mesa', function (int $numero, array $avisos) {
+    $mesas = mesasDeUnConcurso2027();
+    Tarjeta::factory()->deMesa($mesas['infantil'])->create(['numero' => 10]);
+    Tarjeta::factory()->deMesa($mesas['juvenil'])->create(['numero' => 251]);
+    $capturador = User::factory()->capturador($mesas['juvenil'])->create();
+
+    $response = previsualizarPareja($capturador, [15, 16], numeroTarjeta: $numero);
+
+    $response->assertOk()->assertJsonPath('data.avisos', $avisos);
+})->with([
+    'de otra mesa' => [10, [[
+        'codigo' => 'tarjeta_fuera_de_rango',
+        'mensaje' => 'La tarjeta 10 no es del rango de Mesa Juvenil (251 a 500); confirma el número.',
+    ]]],
+    'de su mesa' => [251, []],
+    'que no existe (la valida el alta)' => [999, []],
+]);
+
 it('responde 422 edad_fuera_de_rango y nombra al integrante menor de la edad mínima', function () {
     $capturador = User::factory()->capturador(mesasDeUnConcurso2027()['infantil'])->create();
 
@@ -100,6 +124,7 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'edad con decimales' => [['integrantes' => [['edad' => 16.5], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe ser un número entero de años.'],
     'edad negativa' => [['integrantes' => [['edad' => -1], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe estar entre 0 y 120 años.'],
     'edad de 121' => [['integrantes' => [['edad' => 16], ['edad' => 121]]], 'integrantes.1.edad', 'La edad debe estar entre 0 y 120 años.'],
+    'tarjeta como texto' => [['integrantes' => [['edad' => 16], ['edad' => 18]], 'numero_tarjeta' => '10'], 'numero_tarjeta', 'El número de tarjeta debe ser un número entero.'],
 ]);
 
 it('toma las categorías y la diferencia máxima del concurso de su mesa, no de otro', function () {
