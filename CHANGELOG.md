@@ -26,6 +26,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   (histórica), `DATABASE.md`, `API.md`, `ENTORNO.md`, ADR-0001 y la carpeta de la convocatoria.
 - `docs/PREREGISTRO-CSV.md` (propuesta): preguntas del formulario de Google, encabezado exacto de cada
   columna del CSV que exporta y formato del archivo (pendiente 1 del SRS).
+- `api/tests/fixtures/preregistro/preregistro-ejemplo.csv`: 20 parejas inventadas con los casos límite del
+  contrato (acentos y eñes, espacios, mayúsculas, edades 5, 6, 17 y 18, diferencia de edad, duplicados,
+  variante de municipio, campos faltantes y edad no numérica).
 - Decisiones registradas en el ADR-0001: PHP 8.4 como única versión soportada, Pest 4, tokens de Sanctum con
   caducidad de 12 horas, sin sesiones ni cookies de SPA, Swagger UI apagado en el perfil `evento`, mensajes de
   validación en `es_MX` con `application/problem+json`, cambios de esquema en la migración original hasta el
