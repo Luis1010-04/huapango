@@ -175,3 +175,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `guzzlehttp/guzzle` 8.6.0 → 8.6.5 (GHSA-q8xj-qg45-4pvq: líneas de encabezado de respuesta leídas como
   encabezados aparte; GHSA-fhrc-5gm6-wm85: credenciales del proxy enviadas al origen por el túnel), con
   `guzzlehttp/psr7` 3.6.1. El API no hace peticiones HTTP salientes.
+- `laravel/framework` 13.44.1 → 13.46.0: corrige 10 avisos de severidad media (suplantación de IP con
+  `X-Forwarded-For` cuando se confía en `*`; `X-Forwarded-Prefix` sin validar en URL generadas y etiquetas de
+  Vite; redirección abierta en `enforceSameOrigin()`; operador inyectado en la forma corta de
+  `whereRelation()`, `wherePivot()` y `whereNot()`; memoria agotada al formatear mensajes de validación con
+  comodines; tres fallos de la regla `distinct`). Arrastra parches de Symfony 7.4.26, `league/commonmark`
+  2.10.12, `laravel/prompts` 0.3.29 y `webmozart/assert` 2.6.0. Ningún componente de Symfony salta a 8.0.
