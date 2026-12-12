@@ -172,3 +172,6 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `nesbot/carbon` 3.15.1 → 3.15.2 (CVE-2026-141398 y CVE-2026-140253: tiempo cuadrático en `isoFormat()`,
   `translatedFormat()` y `CarbonInterval::fromString()`), con `symfony/translation` 7.4.26 y los polyfills
   1.44.1; Symfony se queda en la rama 7.4.
+- `guzzlehttp/guzzle` 8.6.0 → 8.6.5 (GHSA-q8xj-qg45-4pvq: líneas de encabezado de respuesta leídas como
+  encabezados aparte; GHSA-fhrc-5gm6-wm85: credenciales del proxy enviadas al origen por el túnel), con
+  `guzzlehttp/psr7` 3.6.1. El API no hace peticiones HTTP salientes.
