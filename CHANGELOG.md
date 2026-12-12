@@ -24,6 +24,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Documentación inicial: `AGENTS.md`, `CONTRIBUTING.md`, plantilla de PR, guías de `.ai/guidelines/`
   (Docker, PostgreSQL, API y seguridad) y, en `docs/`, SRS, glosario, requerimientos, diseño, arquitectura
   (histórica), `DATABASE.md`, `API.md`, `ENTORNO.md`, ADR-0001 y la carpeta de la convocatoria.
+- `docs/PREREGISTRO-CSV.md` (propuesta): preguntas del formulario de Google, encabezado exacto de cada
+  columna del CSV que exporta y formato del archivo (pendiente 1 del SRS).
 - Decisiones registradas en el ADR-0001: PHP 8.4 como única versión soportada, Pest 4, tokens de Sanctum con
   caducidad de 12 horas, sin sesiones ni cookies de SPA, Swagger UI apagado en el perfil `evento`, mensajes de
   validación en `es_MX` con `application/problem+json`, cambios de esquema en la migración original hasta el
