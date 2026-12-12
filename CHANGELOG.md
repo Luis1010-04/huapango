@@ -169,3 +169,6 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   a 100): nada de caracteres de control, saltos de línea ni símbolos en la bitácora.
 - Todas las respuestas del login, también los errores y el `429`, llevan `Cache-Control: no-store`
   (middleware `SinCache`, por fuera de los límites de peticiones). Todo `401` lleva `WWW-Authenticate: Bearer`.
+- `nesbot/carbon` 3.15.1 → 3.15.2 (CVE-2026-141398 y CVE-2026-140253: tiempo cuadrático en `isoFormat()`,
+  `translatedFormat()` y `CarbonInterval::fromString()`), con `symfony/translation` 7.4.26 y los polyfills
+  1.44.1; Symfony se queda en la rama 7.4.
