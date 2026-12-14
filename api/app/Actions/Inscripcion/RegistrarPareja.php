@@ -6,6 +6,7 @@ namespace App\Actions\Inscripcion;
 
 use App\Actions\Bitacora\RegistrarEnBitacora;
 use App\Domain\Inscripcion\Aviso;
+use App\Domain\Inscripcion\CalculadoraCategoria;
 use App\Domain\Inscripcion\CambioDeCategoria;
 use App\Domain\Inscripcion\CategoriaPorEdad;
 use App\Domain\Inscripcion\ResultadoCategoria;
@@ -251,14 +252,25 @@ final class RegistrarPareja
     /**
      * Avisos de la pareja ya guardada: los de la categoría, la tarjeta que no es del rango de la mesa
      * del capturador y los integrantes que se llaman igual que otro de una pareja activa del concurso
-     * (cualquier mesa).
+     * (cualquier mesa). categoria_distinta_a_mesa compara la mesa con la categoría registrada (la que
+     * eligió el capturador, si la cambió), no con la calculada (RF-INS-07).
      *
      * @return list<Aviso>
      */
     private function avisos(ContextoDeCaptura $contexto, Pareja $pareja, ResultadoCategoria $resultado): array
     {
         $pareja = $this->conRelaciones($pareja);
-        $avisos = $resultado->avisos;
+        $avisos = array_values(array_filter(
+            $resultado->avisos,
+            static fn (Aviso $aviso): bool => $aviso->codigo !== AvisoInscripcion::CategoriaDistintaAMesa,
+        ));
+
+        $avisoDeMesa = $pareja->categoria === null
+            ? null
+            : CalculadoraCategoria::avisoDeMesa(self::porEdad($pareja->categoria), $contexto->mesa->categoria->clave);
+        if ($avisoDeMesa !== null) {
+            $avisos[] = $avisoDeMesa;
+        }
 
         $avisoDeTarjeta = $pareja->tarjeta === null ? null : $this->previsualizarPareja->avisoDeTarjeta($contexto, $pareja->tarjeta);
         if ($avisoDeTarjeta !== null) {

@@ -279,6 +279,27 @@ it('devuelve la misma pareja con 200, y no 409, al repetir la Idempotency-Key co
     expect(Pareja::query()->count())->toBe(1);
 });
 
+it('avisa categoria_distinta_a_mesa comparando la mesa con la categoría registrada, no con la calculada (RF-INS-07)', function (array $edades, array $cambios, array $mensajes) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'integrantes' => [
+            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', $edades[0]),
+            integranteDeAlta('Luis', 'Martínez', null, $edades[1]),
+        ],
+        ...$cambios,
+    ]));
+
+    $response->assertCreated();
+    $avisosDeMesa = collect($response->json('avisos'))->where('codigo', 'categoria_distinta_a_mesa')->pluck('mensaje')->values()->all();
+    expect($avisosDeMesa)->toBe($mensajes);
+})->with([
+    'sin cambio: calculada Adulto en la mesa Juvenil' => [[16, 18], [], ['Esta pareja corresponde a Adulto, llévala a la mesa Adulto.']],
+    'sin cambio: calculada Juvenil en la mesa Juvenil' => [[15, 16], [], []],
+    'cambio de Juvenil a Adulto en la mesa Juvenil' => [[15, 16], ['categoria_manual' => 'adulto', 'categoria_observacion' => 'Presentaron acta.'], ['Esta pareja corresponde a Adulto, llévala a la mesa Adulto.']],
+    'cambio de Infantil a Juvenil en la mesa Juvenil' => [[10, 11], ['categoria_manual' => 'juvenil', 'categoria_observacion' => 'Presentaron acta.'], []],
+]);
+
 it('rechaza con 422 edad_fuera_de_rango a un integrante menor de 6 y no guarda nada', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
 
