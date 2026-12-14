@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Inscripcion;
 
+use App\Rules\ListaEnJson;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -22,12 +24,12 @@ final class PrevisualizarParejaRequest extends FormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<string|ValidationRule>>
      */
     public function rules(): array
     {
         return [
-            'integrantes' => ['required', 'array', 'list', 'size:2'],
+            'integrantes' => ['required', 'array', 'list', new ListaEnJson($this->getContent(), 'Los integrantes deben ser una lista.'), 'size:2'],
             'integrantes.*' => ['required', 'array'],
             // Número entero (no texto) entre 0 y 120, como lo exige la base.
             'integrantes.*.edad' => ['required', 'integer:strict', 'between:0,120'],

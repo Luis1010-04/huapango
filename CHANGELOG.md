@@ -150,6 +150,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- `POST /parejas` y `POST /parejas/previsualizacion` rechazan con `422 validacion` los `integrantes` enviados
+  como objeto (`{"0": ..., "1": ...}`) en vez de lista. La regla `list` no lo detectaba porque PHP decodifica
+  los dos igual; la nueva regla `App\Rules\ListaEnJson` lee el cuerpo original. Antes, el alta respondía `201`.
 - `POST /parejas` rechaza con `422 validacion` los caracteres Unicode de control (Cc) y de formato (Cf) en
   nombres, apellidos, municipio, grupo, teléfono y `categoria_observacion`; en `observaciones` solo admite el
   salto de línea y el tabulador. Nueva regla reutilizable `App\Rules\SinCaracteresDeControl`. Antes, U+001C a

@@ -7,6 +7,7 @@ namespace App\Http\Requests\Inscripcion;
 use App\Actions\Inscripcion\DatosAltaPareja;
 use App\Actions\Inscripcion\DatosIntegrante;
 use App\Models\User;
+use App\Rules\ListaEnJson;
 use App\Rules\SinCaracteresDeControl;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,7 @@ final class RegistrarParejaRequest extends FormRequest
         return [
             'idempotency_key' => ['required', 'uuid'],
             'estilo' => ['required', 'string', Rule::exists('estilos', 'clave')->where('concurso_id', $concursoId)->where('activo', true)],
-            'integrantes' => ['required', 'array', 'list', 'size:2'],
+            'integrantes' => ['required', 'array', 'list', new ListaEnJson($this->getContent(), 'Los integrantes deben ser una lista.'), 'size:2'],
             'integrantes.*' => ['required', 'array'],
             'integrantes.*.nombres' => ['required', 'string', new SinCaracteresDeControl('el nombre'), 'max:100'],
             'integrantes.*.apellido_paterno' => ['required', 'string', new SinCaracteresDeControl('el apellido paterno'), 'max:100'],

@@ -118,6 +118,7 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'un solo integrante' => [['integrantes' => [['edad' => 16]]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.'],
     'tres integrantes' => [['integrantes' => [['edad' => 16], ['edad' => 17], ['edad' => 18]]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.'],
     'integrantes como objeto' => [['integrantes' => ['a' => ['edad' => 16], 'b' => ['edad' => 18]]], 'integrantes', 'Los integrantes deben ser una lista.'],
+    'integrantes como objeto con claves "0" y "1"' => [['integrantes' => (object) [['edad' => 16], ['edad' => 18]]], 'integrantes', 'Los integrantes deben ser una lista.'],
     'sin edad' => [['integrantes' => [['edad' => 16], []]], 'integrantes.1', 'Faltan los datos del integrante.'],
     'edad nula' => [['integrantes' => [['edad' => 16], ['edad' => null]]], 'integrantes.1.edad', 'Falta la edad del integrante.'],
     'edad como texto' => [['integrantes' => [['edad' => '16'], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe ser un número entero de años.'],

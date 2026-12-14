@@ -42,7 +42,7 @@ final class ParejaController extends Controller
             properties: [
                 new OA\Property(
                     property: 'integrantes',
-                    description: 'Exactamente 2 integrantes.',
+                    description: 'Lista JSON ([...]) de exactamente 2 integrantes; un objeto como {"0": ..., "1": ...} da 422 validacion.',
                     type: 'array',
                     items: new OA\Items(required: ['edad'], properties: [
                         new OA\Property(property: 'edad', description: 'Años cumplidos al día del concurso (entero, 0 a 120).', type: 'integer', maximum: 120, minimum: 0, example: 16),

@@ -526,6 +526,19 @@ it('guarda las observaciones con sus saltos de línea y tabuladores', function (
     expect(Pareja::query()->sole()->observaciones)->toBe($observaciones);
 });
 
+it('rechaza con 422 validacion los integrantes enviados como objeto con claves "0" y "1" y no registra nada', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => (object) [
+        integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15),
+        integranteDeAlta('Luis', 'Martínez', null, 16),
+    ]]));
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($response->json('errores')['integrantes'] ?? null)->toBe(['Los integrantes deben ser una lista.'])
+        ->and(Pareja::query()->count())->toBe(0);
+});
+
 it('responde 422 validacion y no registra nada si falta la Idempotency-Key o viene vacía', function (array $encabezados) {
     ['capturador' => $capturador] = escenarioDeAlta();
 

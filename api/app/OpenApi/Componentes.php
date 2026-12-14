@@ -157,7 +157,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'estilo', description: 'Clave del estilo en el catálogo del concurso. En 2027: tamaulipeco, veracruzano, queretano, hidalguense, potosino, poblano.', type: 'string', example: 'hidalguense'),
                 new OA\Property(
                     property: 'integrantes',
-                    description: 'Exactamente 2.',
+                    description: 'Lista JSON ([...]) de exactamente 2; un objeto como {"0": ..., "1": ...} da 422 validacion.',
                     type: 'array',
                     items: new OA\Items(required: ['nombres', 'apellido_paterno', 'edad'], properties: [
                         new OA\Property(property: 'nombres', type: 'string', maxLength: 100, example: 'Ana Sofía'),
