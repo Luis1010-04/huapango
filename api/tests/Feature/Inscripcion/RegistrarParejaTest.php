@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EventoInscripcion;
+use App\Enums\OrigenCategoria;
 use App\Enums\Rol;
 use App\Models\Bitacora;
 use App\Models\Concurso;
@@ -245,6 +246,38 @@ it('registra la categoría manual si sube la calculada o es la misma (RF-INS-08)
     'sube: de Infantil a Juvenil' => [[10, 11], 'juvenil'],
     'la misma: Juvenil' => [[15, 16], 'juvenil'],
 ]);
+
+it('no cuenta como cambio elegir la categoría calculada: origen sistema y sin observación (RF-INS-08)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'categoria_manual' => 'juvenil',
+        'categoria_observacion' => 'Confirmé la categoría con el grupo.',
+    ]));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.categoria.clave', 'juvenil')
+        ->assertJsonPath('data.categoria_origen', 'sistema')
+        ->assertJsonPath('data.categoria_observacion', null);
+    expect(Pareja::query()->sole())
+        ->categoria_origen->toBe(OrigenCategoria::Sistema)
+        ->categoria_observacion->toBeNull();
+    expect(Bitacora::query()->sole())
+        ->motivo->toBeNull()
+        ->despues->toMatchArray(['categoria' => 'juvenil', 'categoria_calculada' => 'juvenil', 'categoria_origen' => 'sistema']);
+});
+
+it('devuelve la misma pareja con 200, y no 409, al repetir la Idempotency-Key con la categoría calculada como manual', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    $alta = altaDePareja(['categoria_manual' => 'juvenil', 'categoria_observacion' => 'Confirmé la categoría con el grupo.']);
+    $primera = registrarPareja($capturador, $alta, $clave)->assertCreated();
+
+    $repetida = registrarPareja($capturador, $alta, $clave);
+
+    $repetida->assertOk()->assertJsonPath('data.folio', $primera->json('data.folio'));
+    expect(Pareja::query()->count())->toBe(1);
+});
 
 it('rechaza con 422 edad_fuera_de_rango a un integrante menor de 6 y no guarda nada', function () {
     ['capturador' => $capturador] = escenarioDeAlta();

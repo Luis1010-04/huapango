@@ -186,7 +186,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'telefono', description: 'Números, espacios, +, guiones y paréntesis.', type: 'string', maxLength: 20, nullable: true, example: '771 123 4567'),
                 new OA\Property(property: 'observaciones', description: 'Admite saltos de línea y tabuladores; ningún otro carácter de control ni invisible.', type: 'string', maxLength: 1000, nullable: true),
                 new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador. Cualquier número libre, salvo los de la reserva central; si no es del rango de su mesa, avisa tarjeta_fuera_de_rango.', type: 'integer', example: 251),
-                new OA\Property(property: 'categoria_manual', description: 'Clave de la categoría si el capturador la cambia (RF-INS-08). Solo igual o superior a la calculada; una menor da 422 categoria_menor_a_la_calculada (bajarla lo decide el encargado del evento).', type: 'string', nullable: true, example: null),
+                new OA\Property(property: 'categoria_manual', description: 'Clave de la categoría si el capturador la cambia (RF-INS-08). Solo igual o superior a la calculada; una menor da 422 categoria_menor_a_la_calculada (bajarla lo decide el encargado del evento). La misma calculada no cuenta como cambio: categoria_origen queda en sistema y no se guarda categoria_observacion.', type: 'string', nullable: true, example: null),
                 new OA\Property(property: 'categoria_observacion', description: 'Obligatoria si viene categoria_manual.', type: 'string', nullable: true, example: null),
             ],
             example: [

@@ -150,6 +150,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `POST /parejas`: una `categoria_manual` menor que la categoría calculada (orden por rango de edad: Infantil,
   Juvenil, Adulto) responde `422 categoria_menor_a_la_calculada` con el error en `categoria_manual`, y no se
   registra nada. Subirla o elegir la misma sigue permitido. Antes se aceptaba cualquier categoría.
+- `POST /parejas`: una `categoria_manual` igual a la calculada no cuenta como cambio: `categoria_origen` queda en
+  `sistema`, no se guarda `categoria_observacion` y la bitácora no lleva motivo (SRS v1.6, RF-INS-08). Antes
+  quedaba como cambio del capturador.
 - `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
   el mismo filtro de categorías activas que la previsualización.
 

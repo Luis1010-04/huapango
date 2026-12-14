@@ -39,7 +39,8 @@ use LogicException;
  * 1. Categoría con la regla del dominio (PrevisualizarPareja): menor de la edad mínima → 422.
  * 2. Categoría manual opcional, con observación obligatoria (RF-INS-08): origen "capturador". Solo puede
  *    subir la categoría; una menor que la calculada → 422 categoria_menor_a_la_calculada (bajarla lo
- *    decide el encargado del evento).
+ *    decide el encargado del evento). Elegir la calculada no cuenta como cambio: origen "sistema" y sin
+ *    observación.
  * 3. Tarjeta: la fila se bloquea (FOR UPDATE) para que dos altas con el mismo número se atiendan de
  *    una en una; inexistente, de la reserva central (solo la asigna ENC, RF-INS-14) u ocupada por una
  *    pareja activa → 422 y no se registra nada. Cualquier otro número libre vale, aunque sea del rango
@@ -112,6 +113,9 @@ final class RegistrarPareja
             throw CategoriaMenorALaCalculada::de($calculada->nombre, $vigente->nombre);
         }
 
+        // Elegir la categoría calculada no es un cambio (RF-INS-08): origen sistema y sin observación.
+        $cambioManual = $vigente->id !== $calculada->id;
+
         $tarjeta = $this->tarjetaLibre($concurso, $datos->numeroTarjeta);
 
         try {
@@ -123,8 +127,8 @@ final class RegistrarPareja
                 'mesa_id' => $mesa->id,
                 'categoria_id' => $vigente->id,
                 'categoria_calculada_id' => $calculada->id,
-                'categoria_origen' => $datos->categoriaManual === null ? OrigenCategoria::Sistema : OrigenCategoria::Capturador,
-                'categoria_observacion' => $datos->categoriaManual === null ? null : $datos->categoriaObservacion,
+                'categoria_origen' => $cambioManual ? OrigenCategoria::Capturador : OrigenCategoria::Sistema,
+                'categoria_observacion' => $cambioManual ? $datos->categoriaObservacion : null,
                 'promedio_edad' => $resultado->promedio,
                 'diferencia_edad' => $resultado->diferencia,
                 'municipio' => $datos->municipio,
@@ -198,7 +202,7 @@ final class RegistrarPareja
     {
         $anterior = $this->conRelaciones($anterior);
 
-        if ($this->datosGuardados($anterior) !== $this->datosRecibidos($datos)) {
+        if ($this->datosGuardados($anterior) !== $this->datosRecibidos($datos, $anterior->categoriaCalculada?->clave)) {
             throw new IdempotenciaEnConflicto;
         }
 
@@ -311,10 +315,15 @@ final class RegistrarPareja
     }
 
     /**
+     * Los datos del cuerpo como se guardarían. Una categoria_manual igual a la calculada no es un cambio:
+     * se compara como si no hubiera venido.
+     *
      * @return array<string, mixed>
      */
-    private function datosRecibidos(DatosAltaPareja $datos): array
+    private function datosRecibidos(DatosAltaPareja $datos, ?string $categoriaCalculada): array
     {
+        $categoriaManual = $datos->categoriaManual === $categoriaCalculada ? null : $datos->categoriaManual;
+
         return [
             'estilo' => $datos->estilo,
             'numero_tarjeta' => $datos->numeroTarjeta,
@@ -322,8 +331,8 @@ final class RegistrarPareja
             'grupo' => $datos->grupo,
             'telefono' => $datos->telefono,
             'observaciones' => $datos->observaciones,
-            'categoria_manual' => $datos->categoriaManual,
-            'categoria_observacion' => $datos->categoriaManual === null ? null : $datos->categoriaObservacion,
+            'categoria_manual' => $categoriaManual,
+            'categoria_observacion' => $categoriaManual === null ? null : $datos->categoriaObservacion,
             'integrantes' => array_map(static fn (DatosIntegrante $integrante): array => [
                 $integrante->nombres, $integrante->apellidoPaterno, $integrante->apellidoMaterno, $integrante->edad,
                 $integrante->docActa, $integrante->docCurp, $integrante->docIne, $integrante->docFoto,
