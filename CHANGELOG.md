@@ -176,3 +176,15 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   a 100): nada de caracteres de control, saltos de línea ni símbolos en la bitácora.
 - Todas las respuestas del login, también los errores y el `429`, llevan `Cache-Control: no-store`
   (middleware `SinCache`, por fuera de los límites de peticiones). Todo `401` lleva `WWW-Authenticate: Bearer`.
+- `nesbot/carbon` 3.15.1 → 3.15.2 (CVE-2026-141398 y CVE-2026-140253: tiempo cuadrático en `isoFormat()`,
+  `translatedFormat()` y `CarbonInterval::fromString()`), con `symfony/translation` 7.4.26 y los polyfills
+  1.44.1; Symfony se queda en la rama 7.4.
+- `guzzlehttp/guzzle` 8.6.0 → 8.6.5 (GHSA-q8xj-qg45-4pvq: líneas de encabezado de respuesta leídas como
+  encabezados aparte; GHSA-fhrc-5gm6-wm85: credenciales del proxy enviadas al origen por el túnel), con
+  `guzzlehttp/psr7` 3.6.1. El API no hace peticiones HTTP salientes.
+- `laravel/framework` 13.44.1 → 13.46.0: corrige 10 avisos de severidad media (suplantación de IP con
+  `X-Forwarded-For` cuando se confía en `*`; `X-Forwarded-Prefix` sin validar en URL generadas y etiquetas de
+  Vite; redirección abierta en `enforceSameOrigin()`; operador inyectado en la forma corta de
+  `whereRelation()`, `wherePivot()` y `whereNot()`; memoria agotada al formatear mensajes de validación con
+  comodines; tres fallos de la regla `distinct`). Arrastra parches de Symfony 7.4.26, `league/commonmark`
+  2.10.12, `laravel/prompts` 0.3.29 y `webmozart/assert` 2.6.0. Ningún componente de Symfony salta a 8.0.
