@@ -92,6 +92,13 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   confía en `X-Forwarded-For`/`-Proto` desde esa red, y así `request()->ip()` es la IP del dispositivo.
 - `docs/` montado de solo lectura en el contenedor `app` (`/var/www/docs`) para las pruebas que leen el SRS;
   un cambio en `docs/SRS.md` dispara la CI del API.
+- Regla de categoría de la pareja (`App\Domain\Inscripcion\CalculadoraCategoria`, RF-INS-06, RF-INS-07,
+  RF-INS-09): la categoría del integrante mayor, con el promedio, la diferencia y los avisos
+  `categoria_del_mayor`, `diferencia_edad` y `categoria_distinta_a_mesa`; una edad sin categoría (menor de 6)
+  rechaza la pareja. Las categorías vienen de la base, no del código.
+- `POST /api/v1/parejas/previsualizacion` (capturador, `inscripciones.crear`): calcula la categoría con las del
+  concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante.
+- Los errores propios del API pueden traer `errores` por campo, como la validación.
 
 ### Changed
 

@@ -24,13 +24,13 @@ use OpenApi\Attributes as OA;
                 new OA\Property(
                     property: 'codigo',
                     description: 'Código estable para el cliente: no_autenticado, sin_permiso, no_encontrado, validacion, '
-                        .'demasiadas_peticiones, credenciales_invalidas, acceso_bloqueado, error_interno…',
+                        .'demasiadas_peticiones, credenciales_invalidas, acceso_bloqueado, edad_fuera_de_rango, error_interno…',
                     type: 'string',
                     example: 'no_autenticado',
                 ),
                 new OA\Property(
                     property: 'errores',
-                    description: 'Solo en 422: mensajes por campo.',
+                    description: 'Solo en 422 (validacion o un error propio de ciertos campos, como edad_fuera_de_rango): mensajes por campo.',
                     type: 'object',
                     example: ['pin' => ['El PIN debe tener exactamente 6 dígitos.']],
                     additionalProperties: new OA\AdditionalProperties(type: 'array', items: new OA\Items(type: 'string')),
@@ -90,8 +90,76 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'usuario', ref: '#/components/schemas/UsuarioActual'),
             ],
         ),
+        new OA\Schema(
+            schema: 'CategoriaResumen',
+            required: ['clave', 'nombre'],
+            properties: [
+                new OA\Property(property: 'clave', type: 'string', example: 'adulto'),
+                new OA\Property(property: 'nombre', type: 'string', example: 'Adulto'),
+            ],
+        ),
+        new OA\Schema(
+            schema: 'Aviso',
+            description: 'Aviso de la inscripción: no bloquea.',
+            required: ['codigo', 'mensaje'],
+            properties: [
+                new OA\Property(
+                    property: 'codigo',
+                    type: 'string',
+                    enum: ['categoria_del_mayor', 'diferencia_edad', 'categoria_distinta_a_mesa'],
+                    example: 'categoria_distinta_a_mesa',
+                ),
+                new OA\Property(property: 'mensaje', type: 'string', example: 'Esta pareja corresponde a Adulto, llévala a la mesa Adulto.'),
+            ],
+        ),
+        new OA\Schema(
+            schema: 'PrevisualizacionPareja',
+            required: ['categoria_sugerida', 'promedio_edad', 'diferencia_edad', 'categoria_mesa', 'coincide_con_mesa', 'integrantes', 'avisos'],
+            properties: [
+                new OA\Property(property: 'categoria_sugerida', ref: '#/components/schemas/CategoriaResumen'),
+                new OA\Property(property: 'promedio_edad', type: 'number', format: 'float', example: 17),
+                new OA\Property(property: 'diferencia_edad', type: 'integer', example: 2),
+                new OA\Property(property: 'categoria_mesa', description: 'La categoría de la mesa del capturador.', nullable: true, allOf: [new OA\Schema(ref: '#/components/schemas/CategoriaResumen')]),
+                new OA\Property(property: 'coincide_con_mesa', description: 'Si es falso, va el aviso categoria_distinta_a_mesa.', type: 'boolean', example: false),
+                new OA\Property(
+                    property: 'integrantes',
+                    description: 'En el orden recibido. fuera_de_categoria: el integrante no cabe en la categoría sugerida (por ejemplo, 16 años en Adulto).',
+                    type: 'array',
+                    items: new OA\Items(required: ['edad', 'categoria', 'fuera_de_categoria'], properties: [
+                        new OA\Property(property: 'edad', type: 'integer', example: 16),
+                        new OA\Property(property: 'categoria', ref: '#/components/schemas/CategoriaResumen'),
+                        new OA\Property(property: 'fuera_de_categoria', type: 'boolean', example: true),
+                    ], type: 'object'),
+                ),
+                new OA\Property(property: 'avisos', type: 'array', items: new OA\Items(ref: '#/components/schemas/Aviso')),
+            ],
+            example: [
+                'categoria_sugerida' => ['clave' => 'adulto', 'nombre' => 'Adulto'],
+                'promedio_edad' => 17,
+                'diferencia_edad' => 2,
+                'categoria_mesa' => ['clave' => 'juvenil', 'nombre' => 'Juvenil'],
+                'coincide_con_mesa' => false,
+                'integrantes' => [
+                    ['edad' => 16, 'categoria' => ['clave' => 'juvenil', 'nombre' => 'Juvenil'], 'fuera_de_categoria' => true],
+                    ['edad' => 18, 'categoria' => ['clave' => 'adulto', 'nombre' => 'Adulto'], 'fuera_de_categoria' => false],
+                ],
+                'avisos' => [
+                    ['codigo' => 'categoria_del_mayor', 'mensaje' => 'La pareja va en Adulto, la categoría del integrante mayor (el promedio de edad es 17).'],
+                    ['codigo' => 'categoria_distinta_a_mesa', 'mensaje' => 'Esta pareja corresponde a Adulto, llévala a la mesa Adulto.'],
+                ],
+            ],
+        ),
     ],
     responses: [
+        new OA\Response(
+            response: 'SinPermiso',
+            description: 'El rol no tiene el permiso en la tabla central, o el token no trae la habilidad que exige.',
+            content: new OA\MediaType(
+                mediaType: 'application/problem+json',
+                schema: new OA\Schema(ref: '#/components/schemas/Problema'),
+                example: ['type' => 'about:blank', 'title' => 'Sin permiso', 'status' => 403, 'detail' => 'No tienes permiso para realizar esta acción.', 'codigo' => 'sin_permiso'],
+            ),
+        ),
         new OA\Response(
             response: 'NoAutenticado',
             description: 'Sin token, con un token caducado (12 horas), revocado, de un usuario inactivo o con habilidades que su rol no tiene.',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ProblemaHttp;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -16,7 +17,32 @@ beforeEach(function () {
         Route::post('validada', fn (Request $request) => $request->validate(['nombre' => ['required']]));
         Route::middleware('throttle:1,1')->get('limitada', fn () => response()->noContent());
         Route::get('rota', fn () => throw new RuntimeException('SQLSTATE detalle interno'));
+        Route::get('con-errores', fn () => throw new ProblemaHttp(422, 'codigo_propio', 'Título propio', 'Detalle propio.', errores: [
+            'integrantes.1.edad' => ['Mensaje del campo.'],
+        ]));
+        Route::get('sin-errores', fn () => throw new ProblemaHttp(409, 'otro_codigo', 'Otro título', 'Otro detalle.'));
     });
+});
+
+it('incluye los errores por campo de un problema propio con su código', function () {
+    $response = $this->getJson('/api/v1/prueba-problemas/con-errores');
+
+    $response->assertUnprocessable()
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertExactJson([
+            'type' => 'about:blank',
+            'title' => 'Título propio',
+            'status' => 422,
+            'detail' => 'Detalle propio.',
+            'codigo' => 'codigo_propio',
+            'errores' => ['integrantes.1.edad' => ['Mensaje del campo.']],
+        ]);
+});
+
+it('no agrega errores a un problema propio que no nombra campos', function () {
+    $response = $this->getJson('/api/v1/prueba-problemas/sin-errores');
+
+    $response->assertConflict()->assertJsonMissingPath('errores');
 });
 
 it('responde 401 no_autenticado sin token, aunque la petición no pida JSON', function (array $encabezados) {

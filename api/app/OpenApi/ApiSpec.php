@@ -31,6 +31,7 @@ use OpenApi\Attributes as OA;
     scheme: 'bearer',
 )]
 #[OA\Tag(name: 'Acceso', description: 'Inicio y cierre de sesión con usuario y PIN')]
+#[OA\Tag(name: 'Parejas', description: 'Inscripción de parejas en la mesa del capturador')]
 #[OA\Tag(name: 'Sistema', description: 'Estado de la plataforma')]
 #[OA\Get(
     path: '/up',
