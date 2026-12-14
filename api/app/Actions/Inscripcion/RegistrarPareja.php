@@ -6,6 +6,8 @@ namespace App\Actions\Inscripcion;
 
 use App\Actions\Bitacora\RegistrarEnBitacora;
 use App\Domain\Inscripcion\Aviso;
+use App\Domain\Inscripcion\CambioDeCategoria;
+use App\Domain\Inscripcion\CategoriaPorEdad;
 use App\Domain\Inscripcion\ResultadoCategoria;
 use App\Enums\AvisoInscripcion;
 use App\Enums\EstadoInscripcion;
@@ -14,6 +16,7 @@ use App\Enums\EventoInscripcion;
 use App\Enums\OrigenCategoria;
 use App\Enums\OrigenEvento;
 use App\Enums\OrigenRegistro;
+use App\Exceptions\Inscripcion\CategoriaMenorALaCalculada;
 use App\Exceptions\Inscripcion\EdadFueraDeRango;
 use App\Exceptions\Inscripcion\IdempotenciaEnConflicto;
 use App\Exceptions\Inscripcion\TarjetaNoDisponible;
@@ -34,7 +37,9 @@ use LogicException;
  * transacción:
  *
  * 1. Categoría con la regla del dominio (PrevisualizarPareja): menor de la edad mínima → 422.
- * 2. Categoría manual opcional, con observación obligatoria (RF-INS-08): origen "capturador".
+ * 2. Categoría manual opcional, con observación obligatoria (RF-INS-08): origen "capturador". Solo puede
+ *    subir la categoría; una menor que la calculada → 422 categoria_menor_a_la_calculada (bajarla lo
+ *    decide el encargado del evento).
  * 3. Tarjeta: la fila se bloquea (FOR UPDATE) para que dos altas con el mismo número se atiendan de
  *    una en una; inexistente, de la reserva central (solo la asigna ENC, RF-INS-14) u ocupada por una
  *    pareja activa → 422 y no se registra nada. Cualquier otro número libre vale, aunque sea del rango
@@ -58,6 +63,7 @@ final class RegistrarPareja
     /**
      * @throws AuthorizationException si el usuario no tiene mesa
      * @throws EdadFueraDeRango
+     * @throws CategoriaMenorALaCalculada
      * @throws TarjetaNoDisponible
      * @throws IdempotenciaEnConflicto
      */
@@ -101,6 +107,11 @@ final class RegistrarPareja
 
         $calculada = $this->categoria($categorias->get($resultado->categoria->clave ?? ''));
         $vigente = $datos->categoriaManual === null ? $calculada : $this->categoria($categorias->get($datos->categoriaManual));
+
+        if (CambioDeCategoria::baja(self::porEdad($calculada), self::porEdad($vigente))) {
+            throw CategoriaMenorALaCalculada::de($calculada->nombre, $vigente->nombre);
+        }
+
         $tarjeta = $this->tarjetaLibre($concurso, $datos->numeroTarjeta);
 
         try {
@@ -337,6 +348,11 @@ final class RegistrarPareja
         return $sqlstate === self::SQLSTATE_VIOLACION_DE_UNICIDAD
             && is_string($mensaje)
             && preg_match('/["«]'.preg_quote($restriccion, '/').'["»]/u', $mensaje) === 1;
+    }
+
+    private static function porEdad(Categoria $categoria): CategoriaPorEdad
+    {
+        return new CategoriaPorEdad($categoria->clave, $categoria->nombre, $categoria->edad_min, $categoria->edad_max);
     }
 
     /**

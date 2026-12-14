@@ -198,6 +198,54 @@ it('guarda la categoría elegida por el capturador con su observación y conserv
         ->despues->toMatchArray(['categoria' => 'adulto', 'categoria_calculada' => 'juvenil', 'categoria_origen' => 'capturador']);
 });
 
+it('rechaza con 422 categoria_menor_a_la_calculada bajar la categoría y no registra nada (RF-INS-08)', function (array $edades, string $categoriaManual, string $mensaje) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'integrantes' => [
+            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', $edades[0]),
+            integranteDeAlta('Luis', 'Martínez', null, $edades[1]),
+        ],
+        'categoria_manual' => $categoriaManual,
+        'categoria_observacion' => 'El grupo pidió competir en la categoría menor.',
+    ]));
+
+    $response->assertUnprocessable()
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertExactJson([
+            'type' => 'about:blank',
+            'title' => 'Categoría menor a la calculada',
+            'status' => 422,
+            'detail' => 'El capturador solo puede subir la categoría; bajarla lo decide el encargado del evento. No se registró la pareja.',
+            'codigo' => 'categoria_menor_a_la_calculada',
+            'errores' => ['categoria_manual' => [$mensaje]],
+        ]);
+    expect(Pareja::query()->count())->toBe(0)
+        ->and(Bitacora::query()->count())->toBe(0);
+})->with([
+    'un nivel: de Juvenil a Infantil' => [[15, 16], 'infantil', 'No puedes bajar la categoría de Juvenil a Infantil: solo se puede subir. Bajarla lo decide el encargado del evento.'],
+    'dos niveles: de Adulto a Infantil' => [[18, 20], 'infantil', 'No puedes bajar la categoría de Adulto a Infantil: solo se puede subir. Bajarla lo decide el encargado del evento.'],
+]);
+
+it('registra la categoría manual si sube la calculada o es la misma (RF-INS-08)', function (array $edades, string $categoriaManual) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'integrantes' => [
+            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', $edades[0]),
+            integranteDeAlta('Luis', 'Martínez', null, $edades[1]),
+        ],
+        'categoria_manual' => $categoriaManual,
+        'categoria_observacion' => 'Presentaron acta: compiten en la categoría elegida.',
+    ]));
+
+    $response->assertCreated()->assertJsonPath('data.categoria.clave', $categoriaManual);
+    expect(Pareja::query()->sole()->categoria?->clave)->toBe($categoriaManual);
+})->with([
+    'sube: de Infantil a Juvenil' => [[10, 11], 'juvenil'],
+    'la misma: Juvenil' => [[15, 16], 'juvenil'],
+]);
+
 it('rechaza con 422 edad_fuera_de_rango a un integrante menor de 6 y no guarda nada', function () {
     ['capturador' => $capturador] = escenarioDeAlta();
 

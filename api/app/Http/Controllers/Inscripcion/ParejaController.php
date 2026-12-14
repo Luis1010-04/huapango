@@ -103,7 +103,7 @@ final class ParejaController extends Controller
         operationId: 'parejasRegistrar',
         description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). Registra la pareja en su mesa con sus '
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
-            .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
+            .'exige categoria_observacion y solo puede subirla: una menor da 422 categoria_menor_a_la_calculada), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
             .'diferencia_edad, categoria_distinta_a_mesa, tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409. Los textos no admiten caracteres Unicode de control ni de formato '
@@ -137,7 +137,7 @@ final class ParejaController extends Controller
             ),
             new OA\Response(
                 response: 422,
-                description: 'validacion (formato, o falta la Idempotency-Key o viene vacía), edad_fuera_de_rango (menor de 6), tarjeta_inexistente, tarjeta_de_reserva (751 a 800, solo el encargado del evento) o tarjeta_ocupada; `errores` dice qué campo. No se registra nada.',
+                description: 'validacion (formato, o falta la Idempotency-Key o viene vacía), edad_fuera_de_rango (menor de 6), categoria_menor_a_la_calculada (categoria_manual baja la categoría), tarjeta_inexistente, tarjeta_de_reserva (751 a 800, solo el encargado del evento) o tarjeta_ocupada; `errores` dice qué campo. No se registra nada.',
                 content: new OA\MediaType(
                     mediaType: 'application/problem+json',
                     schema: new OA\Schema(ref: '#/components/schemas/Problema'),

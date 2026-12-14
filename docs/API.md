@@ -1,6 +1,6 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
-Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.5 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
+Versión 0.3 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.6 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
 Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` (y los esquemas compartidos en `Componentes.php`) y se genera con `make docs`. Implementado: acceso (§3, "Acceso") y autorización (§6); el resto es contrato de diseño.
 
 ## 1. Convenciones
@@ -31,6 +31,7 @@ Valores de `codigo` (estables; el cliente decide por ellos, no por el texto):
 | `idempotencia_en_conflicto` | 409 | Alta: la `Idempotency-Key` ya se usó, con este capturador, para una pareja con otros datos |
 | `validacion` | 422 | Datos inválidos; detalle en `errores` |
 | `edad_fuera_de_rango` | 422 | Alta o previsualización: un integrante no cae en ninguna categoría (menor de 6); `errores` dice cuál |
+| `categoria_menor_a_la_calculada` | 422 | Alta: `categoria_manual` es menor que la categoría calculada; el capturador solo la sube y bajarla lo decide `encargado_evento` (`errores.categoria_manual`) |
 | `tarjeta_inexistente` | 422 | Alta: el número de tarjeta no existe en el concurso (`errores.numero_tarjeta`) |
 | `tarjeta_de_reserva` | 422 | Alta: el número es de la reserva central (751–800), que solo asigna `encargado_evento` (`errores.numero_tarjeta`) |
 | `tarjeta_ocupada` | 422 | Alta: una pareja activa ya tiene esa tarjeta (`errores.numero_tarjeta`) |
@@ -100,11 +101,11 @@ Campos:
 - `integrantes` (exactamente 2): `nombres`, `apellido_paterno`, `apellido_materno` (opcional), `edad`, `documentos` (`acta`, `curp`, `ine`, `foto`, `hoja_preregistro`, todos booleanos), `firma_tutor` (booleano).
 - `municipio`, `grupo` (opcional), `telefono` (opcional), `observaciones` (opcional).
 - `numero_tarjeta`.
-- `categoria_manual` (opcional, clave) y `categoria_observacion` (**obligatoria** si hay `categoria_manual`).
+- `categoria_manual` (opcional, clave; igual o superior a la calculada) y `categoria_observacion` (**obligatoria** si hay `categoria_manual`).
 
 Reglas:
 1. Cada integrante debe tener al menos la edad mínima de la menor categoría (6). Si no, `422` (`edad_fuera_de_rango`).
-2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto). Equivale siempre a la categoría del mayor (el promedio nunca supera su edad), y así la calcula `App\Domain\Inscripcion\CalculadoraCategoria`; también cubre el promedio que no cae en ningún rango (12 y 13 dan 12.5 → Juvenil). Las categorías son las activas del concurso de la mesa del capturador.
+2. **Categoría:** se calcula la de cada integrante y el promedio; si alguno excede el límite de la categoría del promedio, **se toma la del integrante mayor** (16 y 18 → Adulto). Equivale siempre a la categoría del mayor (el promedio nunca supera su edad), y así la calcula `App\Domain\Inscripcion\CalculadoraCategoria`; también cubre el promedio que no cae en ningún rango (12 y 13 dan 12.5 → Juvenil). Las categorías son las activas del concurso de la mesa del capturador. Con `categoria_manual` el capturador **solo puede subir** la categoría (RF-INS-08; se ordenan por rango de edad: Infantil, Juvenil, Adulto). Una menor que la calculada da `422 categoria_menor_a_la_calculada` (`errores.categoria_manual`) antes de revisar la tarjeta, y no se registra nada: bajarla lo decide `encargado_evento`.
 3. La tarjeta debe existir, estar `libre` (ninguna pareja **activa** la tiene) y no ser de la reserva central; si no, `422` (`tarjeta_inexistente`, `tarjeta_de_reserva` o `tarjeta_ocupada`, en ese orden) y **no se registra nada**. Un número es de la reserva si cae en el rango del concurso (`reserva_desde`–`reserva_hasta`), sin importar el `mesa_id` de su tarjeta ([`DATABASE.md`](DATABASE.md) §4, `tarjetas`). Puede ser del rango de cualquier mesa: si no es del rango de la mesa del capturador, se registra con el aviso `tarjeta_fuera_de_rango` (RF-INS-13). Los números de la reserva central (751–800) solo los asigna `encargado_evento` (su endpoint está pendiente). Rangos 2027: Infantil 1–250, Juvenil 251–500, Adulto 501–750, configurables por mesa; la reserva central (751–800) se configura en el concurso.
 4. Se asigna el **folio** y se escribe la bitácora, todo en una transacción.
 

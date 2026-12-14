@@ -145,6 +145,11 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   "Enlace de pantalla pública", para no confundirlo con el token de acceso.
 - Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
 - Recrear la red de Docker una vez por la subred fija: `make down && make up`.
+- SRS v1.6 (RF-INS-08): el capturador solo puede cambiar la categoría hacia una superior; bajarla requiere al
+  encargado del evento. `API.md` y `DATABASE.md` citan v1.6.
+- `POST /parejas`: una `categoria_manual` menor que la categoría calculada (orden por rango de edad: Infantil,
+  Juvenil, Adulto) responde `422 categoria_menor_a_la_calculada` con el error en `categoria_manual`, y no se
+  registra nada. Subirla o elegir la misma sigue permitido. Antes se aceptaba cualquier categoría.
 - `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
   el mismo filtro de categorías activas que la previsualización.
 
