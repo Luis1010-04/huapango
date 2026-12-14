@@ -106,7 +106,8 @@ final class ParejaController extends Controller
             .'exige categoria_observacion), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
             .'diferencia_edad, categoria_distinta_a_mesa, tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
-            .'la pareja ya registrada (200); con otros datos, 409.',
+            .'la pareja ya registrada (200); con otros datos, 409. Los textos no admiten caracteres Unicode de control ni de formato '
+            .'(Cc y Cf, como el byte nulo, U+001C o U+200B): 422 validacion; observaciones admite salto de línea y tabulador.',
         summary: 'Registrar una pareja',
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AltaPareja')),

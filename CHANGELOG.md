@@ -150,6 +150,12 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Fixed
 
+- `POST /parejas` rechaza con `422 validacion` los caracteres Unicode de control (Cc) y de formato (Cf) en
+  nombres, apellidos, municipio, grupo, teléfono y `categoria_observacion`; en `observaciones` solo admite el
+  salto de línea y el tabulador. Nueva regla reutilizable `App\Rules\SinCaracteresDeControl`. Antes, U+001C a
+  U+001F daban `500` (el `CHECK` de "no vacío" de PostgreSQL los cuenta como blancos), un byte nulo hacía que
+  repetir la `Idempotency-Key` con los mismos datos diera `409` (el driver corta el texto en el byte nulo) y un
+  U+200B, U+200D o U+00AD dentro del nombre evitaba el aviso `nombre_duplicado`.
 - La reserva central tiene una sola fuente: `POST /parejas` decide si un número es de la reserva con el rango
   del concurso (`reserva_desde`–`reserva_hasta`, protegido por triggers), no con `tarjetas.mesa_id IS NULL`.
   Si Adulto pasa a 501–700 y la reserva a 701–800, las tarjetas 701–750 que conservan la mesa de Adulto dan

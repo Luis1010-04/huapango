@@ -7,6 +7,7 @@ namespace App\Http\Requests\Inscripcion;
 use App\Actions\Inscripcion\DatosAltaPareja;
 use App\Actions\Inscripcion\DatosIntegrante;
 use App\Models\User;
+use App\Rules\SinCaracteresDeControl;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -48,22 +49,22 @@ final class RegistrarParejaRequest extends FormRequest
             'estilo' => ['required', 'string', Rule::exists('estilos', 'clave')->where('concurso_id', $concursoId)->where('activo', true)],
             'integrantes' => ['required', 'array', 'list', 'size:2'],
             'integrantes.*' => ['required', 'array'],
-            'integrantes.*.nombres' => ['required', 'string', 'max:100'],
-            'integrantes.*.apellido_paterno' => ['required', 'string', 'max:100'],
-            'integrantes.*.apellido_materno' => ['nullable', 'string', 'max:100'],
+            'integrantes.*.nombres' => ['required', 'string', new SinCaracteresDeControl('el nombre'), 'max:100'],
+            'integrantes.*.apellido_paterno' => ['required', 'string', new SinCaracteresDeControl('el apellido paterno'), 'max:100'],
+            'integrantes.*.apellido_materno' => ['nullable', 'string', new SinCaracteresDeControl('el apellido materno'), 'max:100'],
             'integrantes.*.edad' => ['required', 'integer:strict', 'between:0,120'],
             'integrantes.*.documentos' => ['sometimes', 'array'],
             ...collect(self::DOCUMENTOS)->mapWithKeys(fn (string $documento) => [
                 "integrantes.*.documentos.{$documento}" => ['sometimes', 'boolean:strict'],
             ])->all(),
             'integrantes.*.firma_tutor' => ['sometimes', 'boolean:strict'],
-            'municipio' => ['required', 'string', 'max:150'],
-            'grupo' => ['nullable', 'string', 'max:150'],
-            'telefono' => ['nullable', 'string', 'max:20', 'regex:/\A[0-9 +()-]+\z/'],
-            'observaciones' => ['nullable', 'string', 'max:1000'],
+            'municipio' => ['required', 'string', new SinCaracteresDeControl('el municipio'), 'max:150'],
+            'grupo' => ['nullable', 'string', new SinCaracteresDeControl('el grupo'), 'max:150'],
+            'telefono' => ['nullable', 'string', new SinCaracteresDeControl('el teléfono'), 'max:20', 'regex:/\A[0-9 +()-]+\z/'],
+            'observaciones' => ['nullable', 'string', new SinCaracteresDeControl('las observaciones', multilinea: true), 'max:1000'],
             'numero_tarjeta' => ['required', 'integer:strict', 'min:1', 'max:'.self::NUMERO_TARJETA_MAXIMO],
             'categoria_manual' => ['nullable', 'string', Rule::exists('categorias', 'clave')->where('concurso_id', $concursoId)->where('activo', true)],
-            'categoria_observacion' => ['nullable', 'required_with:categoria_manual', 'string', 'max:1000'],
+            'categoria_observacion' => ['nullable', 'required_with:categoria_manual', 'string', new SinCaracteresDeControl('la observación'), 'max:1000'],
         ];
     }
 

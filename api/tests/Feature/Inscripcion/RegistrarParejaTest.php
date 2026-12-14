@@ -465,6 +465,67 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'firma de tutor con 1' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['firma_tutor' => 1]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.firma_tutor', 'La firma de tutor se marca con true o false.', null],
 ]);
 
+it('responde 422 validacion, y no 500, si un texto trae el separador U+001C', function (array $cambios, string $campo, string $mensaje) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja($cambios));
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($response->json('errores')[$campo][0] ?? null)->toBe($mensaje)
+        ->and(Pareja::query()->count())->toBe(0);
+})->with([
+    'nombres' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['nombres' => "\u{1C}"]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.nombres', 'Hay caracteres invisibles o de control en el nombre (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'apellido paterno' => [['integrantes' => [array_replace(integranteDeAlta('Ana', 'Hernández', null, 15), ['apellido_paterno' => "\u{1C}"]), integranteDeAlta('Luis', 'Martínez', null, 16)]], 'integrantes.0.apellido_paterno', 'Hay caracteres invisibles o de control en el apellido paterno (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'apellido materno' => [['integrantes' => [integranteDeAlta('Ana', 'Hernández', 'Ruiz', 15), integranteDeAlta('Luis', 'Martínez', "\u{1C}", 16)]], 'integrantes.1.apellido_materno', 'Hay caracteres invisibles o de control en el apellido materno (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'municipio' => [['municipio' => "\u{1C}"], 'municipio', 'Hay caracteres invisibles o de control en el municipio (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'grupo' => [['grupo' => "\u{1C}"], 'grupo', 'Hay caracteres invisibles o de control en el grupo (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'teléfono' => [['telefono' => "771\u{1C}1234567"], 'telefono', 'Hay caracteres invisibles o de control en el teléfono (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+    'observaciones' => [['observaciones' => "\u{1C}"], 'observaciones', 'Hay caracteres invisibles o de control en las observaciones; solo se permiten saltos de línea y tabuladores.'],
+    'observación del cambio de categoría' => [['categoria_manual' => 'adulto', 'categoria_observacion' => "\u{1C}"], 'categoria_observacion', 'Hay caracteres invisibles o de control en la observación (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'],
+]);
+
+it('rechaza con 422 validacion un nombre con un carácter de control o invisible, que antes evitaba el aviso nombre_duplicado', function (string $nombres) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta($nombres, 'Pérez', 'López', 15),
+        integranteDeAlta('Luis', 'Martínez', null, 16),
+    ]]));
+
+    $response->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($response->json('errores')['integrantes.0.nombres'] ?? null)->toBe(['Hay caracteres invisibles o de control en el nombre (como tabuladores, saltos de línea o espacios de ancho cero); quítalos.'])
+        ->and(Pareja::query()->count())->toBe(0);
+})->with([
+    'byte nulo' => ["Jo\0sé"],
+    'espacio de ancho cero U+200B' => ["Jo\u{200B}sé"],
+    'unión de ancho cero U+200D' => ["Jo\u{200D}sé"],
+    'guion suave U+00AD' => ["Jo\u{AD}sé"],
+    'cambio de dirección U+202E' => ["Jo\u{202E}sé"],
+]);
+
+it('responde 422 validacion, y no 409, al repetir con la misma Idempotency-Key un alta con un byte nulo', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $clave = '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01';
+    $alta = altaDePareja(['observaciones' => "Pagó\0 en efectivo."]);
+    registrarPareja($capturador, $alta, $clave)->assertUnprocessable();
+
+    $repetida = registrarPareja($capturador, $alta, $clave);
+
+    $repetida->assertUnprocessable()->assertJsonPath('codigo', 'validacion');
+    expect($repetida->json('errores')['observaciones'] ?? null)->toBe(['Hay caracteres invisibles o de control en las observaciones; solo se permiten saltos de línea y tabuladores.'])
+        ->and(Pareja::query()->count())->toBe(0);
+});
+
+it('guarda las observaciones con sus saltos de línea y tabuladores', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $observaciones = "Pagó en efectivo.\nFalta la hoja de preregistro:\tla trae mañana.";
+
+    $response = registrarPareja($capturador, altaDePareja(['observaciones' => $observaciones]));
+
+    $response->assertCreated()->assertJsonPath('data.observaciones', $observaciones);
+    expect(Pareja::query()->sole()->observaciones)->toBe($observaciones);
+});
+
 it('responde 422 validacion y no registra nada si falta la Idempotency-Key o viene vacía', function (array $encabezados) {
     ['capturador' => $capturador] = escenarioDeAlta();
 
