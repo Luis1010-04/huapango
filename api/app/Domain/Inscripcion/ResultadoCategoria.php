@@ -31,6 +31,24 @@ final readonly class ResultadoCategoria
         public int $edadMinima,
     ) {}
 
+    /**
+     * El mismo resultado con un aviso más al final (por ejemplo, el de la tarjeta en la previsualización).
+     */
+    public function conAviso(Aviso $aviso): self
+    {
+        return new self(
+            edades: $this->edades,
+            promedio: $this->promedio,
+            diferencia: $this->diferencia,
+            categoria: $this->categoria,
+            categoriasDeIntegrantes: $this->categoriasDeIntegrantes,
+            integrantesFueraDeRango: $this->integrantesFueraDeRango,
+            categoriaMesa: $this->categoriaMesa,
+            avisos: [...$this->avisos, $aviso],
+            edadMinima: $this->edadMinima,
+        );
+    }
+
     public function rechazada(): bool
     {
         return $this->integrantesFueraDeRango !== [];

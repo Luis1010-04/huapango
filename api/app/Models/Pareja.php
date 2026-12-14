@@ -21,6 +21,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Pareja inscrita. id y uuid son referencias técnicas internas; el API identifica a la pareja por
  * su folio (las pre-registradas aún no tienen). Borrado lógico con estado.
  * municipio_norm y grupo_norm las calcula la base (columnas generadas).
+ *
+ * @property OrigenCategoria $categoria_origen
+ * @property OrigenRegistro $origen_registro
+ * @property EstadoInscripcion $estado_inscripcion
+ * @property EstadoPareja $estado
  */
 #[Table('parejas')]
 #[Fillable([

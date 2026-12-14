@@ -97,8 +97,19 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `categoria_del_mayor`, `diferencia_edad` y `categoria_distinta_a_mesa`; una edad sin categoría (menor de 6)
   rechaza la pareja. Las categorías vienen de la base, no del código.
 - `POST /api/v1/parejas/previsualizacion` (capturador, `inscripciones.crear`): calcula la categoría con las del
-  concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante.
+  concurso de su mesa, sin guardar nada. `422 edad_fuera_de_rango` con `errores` por integrante. Con
+  `numero_tarjeta` opcional, avisa `tarjeta_fuera_de_rango` si la tarjeta existe y no es del rango de su mesa.
 - Los errores propios del API pueden traer `errores` por campo, como la validación.
+- `POST /api/v1/parejas` (capturador, `inscripciones.crear`): alta de la pareja en su mesa con sus dos
+  integrantes, la tarjeta (bloqueada `FOR UPDATE`; `422 tarjeta_inexistente`, `tarjeta_de_reserva` o
+  `tarjeta_ocupada`), el folio y la bitácora (`inscripcion.pareja_registrada`), en una transacción. Categoría
+  manual con observación obligatoria (CA-03). Avisos `tarjeta_fuera_de_rango` (la tarjeta no es del rango de la
+  mesa del capturador) y `nombre_duplicado`, además de los de la categoría.
+  `Idempotency-Key` obligatoria (sin ella o vacía, `422 validacion`): la misma clave con los mismos datos devuelve
+  la pareja ya registrada (200); con otros, `409 idempotencia_en_conflicto`. Prueba de concurrencia: 6 altas
+  simultáneas con la misma tarjeta, gana una.
+- Prueba de que la mesa de la pareja sale del usuario autenticado: un `mesa_id` en el cuerpo del alta se ignora
+  y tampoco cambia el aviso `tarjeta_fuera_de_rango`.
 
 ### Changed
 
@@ -122,6 +133,11 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - SRS v1.3, con una sección "Historial de cambios" que resume esta versión (rangos de tarjetas y reserva,
   baja sin reasignación automática, matriz del capturador y "enlace" de la pantalla pública). `API.md` y
   `DATABASE.md` lo citan como v1.3.
+- SRS v1.4 (RF-INS-13, RF-INS-14): cualquier mesa usa cualquier número libre, aunque sea del rango de otra,
+  sin aviso (se quita `tarjeta_fuera_de_rango`). Un número de la reserva central se rechaza con
+  `422 tarjeta_de_reserva` y la pareja no se registra; antes era un aviso.
+- SRS v1.5 (RF-INS-13, RF-INS-14): un número libre que no es del rango de la mesa del capturador se acepta con
+  el aviso `tarjeta_fuera_de_rango`, que no bloquea; en v1.4 era sin aviso. `API.md` y `DATABASE.md` citan v1.5.
 - SRS §7: el capturador tiene `V` en M01 (solo lo que necesita la captura: estilos, categorías, rangos de
   edad, cuota y su mesa) y `V,C,E (su mesa)` en M03, antes `—` y `C,E`.
 - El "token" de la pantalla pública se llama ahora "enlace" (SRS §3, RF-PUB-01, fila M14 de §7; y en
@@ -129,9 +145,39 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   "Enlace de pantalla pública", para no confundirlo con el token de acceso.
 - Una petición sin token responde `401` aunque no pida JSON (antes intentaba redirigir a `route('login')`).
 - Recrear la red de Docker una vez por la subred fija: `make down && make up`.
+- SRS v1.6 (RF-INS-08): el capturador solo puede cambiar la categoría hacia una superior; bajarla requiere al
+  encargado del evento. `API.md` y `DATABASE.md` citan v1.6.
+- `POST /parejas`: una `categoria_manual` menor que la categoría calculada (orden por rango de edad: Infantil,
+  Juvenil, Adulto) responde `422 categoria_menor_a_la_calculada` con el error en `categoria_manual`, y no se
+  registra nada. Subirla o elegir la misma sigue permitido. Antes se aceptaba cualquier categoría.
+- `POST /parejas`: una `categoria_manual` igual a la calculada no cuenta como cambio: `categoria_origen` queda en
+  `sistema`, no se guarda `categoria_observacion` y la bitácora no lleva motivo (SRS v1.6, RF-INS-08). Antes
+  quedaba como cambio del capturador.
+- `POST /parejas`: el aviso `categoria_distinta_a_mesa` compara la mesa con la categoría registrada (la de
+  `categoria_manual` si el capturador la cambió) y su mensaje nombra esa categoría (SRS v1.6, RF-INS-07). Antes
+  comparaba con la calculada.
+- `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
+  el mismo filtro de categorías activas que la previsualización.
 
 ### Fixed
 
+- `POST /parejas` y `POST /parejas/previsualizacion` rechazan con `422 validacion` los `integrantes` enviados
+  como objeto (`{"0": ..., "1": ...}`) en vez de lista. La regla `list` no lo detectaba porque PHP decodifica
+  los dos igual; la nueva regla `App\Rules\ListaEnJson` lee el cuerpo original. Antes, el alta respondía `201`.
+- `POST /parejas` rechaza con `422 validacion` los caracteres Unicode de control (Cc) y de formato (Cf) en
+  nombres, apellidos, municipio, grupo, teléfono y `categoria_observacion`; en `observaciones` solo admite el
+  salto de línea y el tabulador. Nueva regla reutilizable `App\Rules\SinCaracteresDeControl`. Antes, U+001C a
+  U+001F daban `500` (el `CHECK` de "no vacío" de PostgreSQL los cuenta como blancos), un byte nulo hacía que
+  repetir la `Idempotency-Key` con los mismos datos diera `409` (el driver corta el texto en el byte nulo) y un
+  U+200B, U+200D o U+00AD dentro del nombre evitaba el aviso `nombre_duplicado`.
+- La reserva central tiene una sola fuente: `POST /parejas` decide si un número es de la reserva con el rango
+  del concurso (`reserva_desde`–`reserva_hasta`, protegido por triggers), no con `tarjetas.mesa_id IS NULL`.
+  Si Adulto pasa a 501–700 y la reserva a 701–800, las tarjetas 701–750 que conservan la mesa de Adulto dan
+  `422 tarjeta_de_reserva`; antes el capturador podía usarlas.
+- `POST /parejas` reconoce que el índice de la tarjeta activa ganó a otra alta por el SQLSTATE `23505` y el
+  nombre de la restricción en el mensaje del servidor. Antes buscaba el nombre en todo el mensaje de la
+  excepción, que incluye los datos enviados: unas observaciones con ese texto convertían otra violación de
+  unicidad en `422 tarjeta_ocupada`.
 - `normalizar_texto()` recorta tabulador, salto de línea y NBSP en los extremos (antes dejaba un espacio
   sobrante). Los `CHECK` de "no vacío" usan `~ '\S'`, que no acepta un texto hecho solo de blancos.
 - La bitácora rechaza `TRUNCATE`, también en cascada desde `concursos` o `users`.

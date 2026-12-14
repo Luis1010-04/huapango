@@ -10,7 +10,8 @@ use App\Models\Tarjeta;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Por defecto, una tarjeta de la reserva central (sin mesa) con número que no se repite.
+ * Por defecto, una tarjeta sin mesa con número que no se repite. Si es de la reserva central lo decide
+ * el rango del concurso, no la falta de mesa.
  *
  * @extends Factory<Tarjeta>
  */

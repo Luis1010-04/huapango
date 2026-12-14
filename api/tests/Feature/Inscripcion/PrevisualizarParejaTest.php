@@ -4,55 +4,32 @@ use App\Enums\Rol;
 use App\Models\Categoria;
 use App\Models\Concurso;
 use App\Models\Mesa;
+use App\Models\Tarjeta;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 
 /*
  * POST /api/v1/parejas/previsualizacion (docs/API.md §3 y §4): solo el capturador, con
  * inscripciones.crear y la habilidad registro:escribir. Calcula la categoría con las del concurso de
- * su mesa y no guarda nada.
+ * su mesa y no guarda nada. El concurso de prueba lo arma mesasDeUnConcurso2027() (tests/Pest.php).
  */
 
 /**
- * Concurso con las categorías de 2027 (Infantil 6–12, Juvenil 13–17, Adulto 18+), diferencia máxima
- * de 4 años y una mesa por categoría. Devuelve las mesas por clave de categoría.
- *
- * @return array<string, Mesa>
- */
-function mesasDeUnConcurso2027(): array
-{
-    $concurso = Concurso::factory()->create(['diferencia_edad_maxima' => 4]);
-    $mesas = [];
-
-    foreach ([
-        ['infantil', 'Infantil', 6, 12, 1, 250],
-        ['juvenil', 'Juvenil', 13, 17, 251, 500],
-        ['adulto', 'Adulto', 18, null, 501, 750],
-    ] as $orden => [$clave, $nombre, $edadMin, $edadMax, $desde, $hasta]) {
-        $categoria = Categoria::factory()->create([
-            'concurso_id' => $concurso->id, 'clave' => $clave, 'nombre' => $nombre,
-            'edad_min' => $edadMin, 'edad_max' => $edadMax, 'orden' => $orden + 1,
-        ]);
-        $mesas[$clave] = Mesa::factory()->create([
-            'concurso_id' => $concurso->id, 'categoria_id' => $categoria->id,
-            'nombre' => "Mesa {$nombre}", 'tarjeta_desde' => $desde, 'tarjeta_hasta' => $hasta,
-        ]);
-    }
-
-    return $mesas;
-}
-
-/**
- * POST /parejas/previsualizacion con el token del usuario (habilidades de su rol, o las dadas).
+ * POST /parejas/previsualizacion con el token del usuario (habilidades de su rol, o las dadas) y, si
+ * se indica, el número de tarjeta.
  *
  * @param  list<int>  $edades
  * @param  list<string>|null  $habilidades
  */
-function previsualizarPareja(User $usuario, array $edades, ?array $habilidades = null): TestResponse
+function previsualizarPareja(User $usuario, array $edades, ?array $habilidades = null, ?int $numeroTarjeta = null): TestResponse
 {
-    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas/previsualizacion', [
-        'integrantes' => array_map(fn (int $edad) => ['edad' => $edad], $edades),
-    ]);
+    $cuerpo = ['integrantes' => array_map(fn (int $edad) => ['edad' => $edad], $edades)];
+
+    if ($numeroTarjeta !== null) {
+        $cuerpo['numero_tarjeta'] = $numeroTarjeta;
+    }
+
+    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas/previsualizacion', $cuerpo);
 }
 
 it('da Adulto con aviso si la pareja de 16 y 18 se captura en la mesa Juvenil (CA-02)', function () {
@@ -93,6 +70,24 @@ it('avisa la diferencia de edad sin rechazar y marca al integrante fuera de la c
         ]);
 });
 
+it('avisa tarjeta_fuera_de_rango solo si la tarjeta existe y no es del rango de su mesa', function (int $numero, array $avisos) {
+    $mesas = mesasDeUnConcurso2027();
+    Tarjeta::factory()->deMesa($mesas['infantil'])->create(['numero' => 10]);
+    Tarjeta::factory()->deMesa($mesas['juvenil'])->create(['numero' => 251]);
+    $capturador = User::factory()->capturador($mesas['juvenil'])->create();
+
+    $response = previsualizarPareja($capturador, [15, 16], numeroTarjeta: $numero);
+
+    $response->assertOk()->assertJsonPath('data.avisos', $avisos);
+})->with([
+    'de otra mesa' => [10, [[
+        'codigo' => 'tarjeta_fuera_de_rango',
+        'mensaje' => 'La tarjeta 10 no es del rango de Mesa Juvenil (251 a 500); confirma el número.',
+    ]]],
+    'de su mesa' => [251, []],
+    'que no existe (la valida el alta)' => [999, []],
+]);
+
 it('responde 422 edad_fuera_de_rango y nombra al integrante menor de la edad mínima', function () {
     $capturador = User::factory()->capturador(mesasDeUnConcurso2027()['infantil'])->create();
 
@@ -123,12 +118,14 @@ it('responde 422 validacion con el mensaje del campo si los datos no tienen el f
     'un solo integrante' => [['integrantes' => [['edad' => 16]]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.'],
     'tres integrantes' => [['integrantes' => [['edad' => 16], ['edad' => 17], ['edad' => 18]]], 'integrantes', 'La pareja debe tener exactamente 2 integrantes.'],
     'integrantes como objeto' => [['integrantes' => ['a' => ['edad' => 16], 'b' => ['edad' => 18]]], 'integrantes', 'Los integrantes deben ser una lista.'],
+    'integrantes como objeto con claves "0" y "1"' => [['integrantes' => (object) [['edad' => 16], ['edad' => 18]]], 'integrantes', 'Los integrantes deben ser una lista.'],
     'sin edad' => [['integrantes' => [['edad' => 16], []]], 'integrantes.1', 'Faltan los datos del integrante.'],
     'edad nula' => [['integrantes' => [['edad' => 16], ['edad' => null]]], 'integrantes.1.edad', 'Falta la edad del integrante.'],
     'edad como texto' => [['integrantes' => [['edad' => '16'], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe ser un número entero de años.'],
     'edad con decimales' => [['integrantes' => [['edad' => 16.5], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe ser un número entero de años.'],
     'edad negativa' => [['integrantes' => [['edad' => -1], ['edad' => 18]]], 'integrantes.0.edad', 'La edad debe estar entre 0 y 120 años.'],
     'edad de 121' => [['integrantes' => [['edad' => 16], ['edad' => 121]]], 'integrantes.1.edad', 'La edad debe estar entre 0 y 120 años.'],
+    'tarjeta como texto' => [['integrantes' => [['edad' => 16], ['edad' => 18]], 'numero_tarjeta' => '10'], 'numero_tarjeta', 'El número de tarjeta debe ser un número entero.'],
 ]);
 
 it('toma las categorías y la diferencia máxima del concurso de su mesa, no de otro', function () {

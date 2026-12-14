@@ -1,6 +1,6 @@
 # SRS — Sistema de Gestión de Concursos de Huapango
 
-**Especificación de Requerimientos de Software · Versión 1.3 (borrador para revisión)**
+**Especificación de Requerimientos de Software · Versión 1.6 (borrador para revisión)**
 Primer caso de uso: XLII Concurso Nacional de Huapango Profesional, Nicolás Flores, Hidalgo, 5 y 6 de febrero de 2027.
 Autor del producto: Luis (administrador técnico). Fecha: 28-nov-2026.
 
@@ -145,8 +145,8 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
 - RF-INS-04 Hay **una mesa por categoría** (Infantil, Juvenil, Adulto). El CAP inicia sesión en su mesa. **El estilo se elige en el formulario** (o viene del pre-registro). Menos mesas, menos personal.
 - RF-INS-05 Por integrante: nombre completo y edad (al día del concurso). Por pareja: estilo, **municipio (obligatorio)**, **grupo (opcional)**, teléfono, observaciones. **Municipio y grupo son texto libre**, normalizados internamente (sin acentos ni mayúsculas) y con sugerencias de los valores ya capturados, para reducir variantes de escritura. La fecha de nacimiento no se captura **[PENDIENTE: ¿usar CURP para derivar la edad?]**.
 - RF-INS-06 **Regla de categoría.** El sistema calcula la categoría de cada integrante y el promedio de la pareja. Si alguno excede el límite de la categoría del promedio, **se toma la categoría del integrante mayor** y se muestra aviso (ej. 16 y 18 años → Adulto). En la práctica, la categoría de la pareja es la del integrante de mayor edad. Menores de 6 años no se aceptan salvo autorización de ENC con motivo **[SUPUESTO]**.
-- RF-INS-07 Si la categoría calculada **no coincide con la mesa**, el sistema avisa de forma visible: "Esta pareja corresponde a Adulto, llévala a la mesa Adulto".
-- RF-INS-08 El CAP puede **cambiar la categoría**; es **obligatorio** escribir una observación. Se guarda `origen_categoria` = *sistema* o *capturador*, con la categoría original, quién y cuándo.
+- RF-INS-07 Si la categoría registrada de la pareja (la calculada o, si el CAP la cambió, la elegida) **no coincide con la mesa**, el sistema avisa de forma visible: "Esta pareja corresponde a Adulto, llévala a la mesa Adulto".
+- RF-INS-08 El CAP puede **cambiar la categoría**, **solo hacia categorías superiores** (por rango de edad: Infantil, Juvenil, Adulto); **bajarla requiere al ENC**. Es **obligatorio** escribir una observación. Elegir la misma categoría calculada no cuenta como cambio: queda *sistema* y no se guarda la observación. Se guarda `origen_categoria` = *sistema* o *capturador*, con la categoría original, quién y cuándo.
 - RF-INS-09 Aviso (no bloquea) si la diferencia de edad entre integrantes supera **4 años** (configurable).
 - RF-INS-10 **Documentos por integrante, según su categoría de edad:**
   - Infantil y Juvenil: copia de acta de nacimiento, CURP, fotografía tamaño infantil, hoja de pre-registro.
@@ -154,8 +154,8 @@ Separación de funciones: quien controla la escena (ORG) no acepta resultados (A
   El sistema muestra la lista correspondiente y el CAP marca cada documento como recibido. **No se guardan copias digitales**; solo la marca de "entregado".
 - RF-INS-11 Todo integrante menor de 18 requiere firma de tutor.
 - RF-INS-12 Una pareja está en una sola categoría y un solo estilo. El sistema avisa de nombres duplicados en **todas** las mesas.
-- RF-INS-13 **Tarjetas preimpresas:** el CAP toma una, **teclea su número** y el sistema lo liga a la pareja. Protecciones: rechaza un número que ya esté asignado a una pareja activa, avisa si está fuera del rango de su mesa, muestra el número en grande para confirmar.
-- RF-INS-14 Los números se reparten por **rangos por mesa**: Infantil 1–250, Juvenil 251–500, Adulto 501–750, con **reserva central** 751–800 asignable solo por ENC. Total esperado: 750 (250 por categoría). Un número solo puede estar asignado a una pareja activa. Al darse de baja una pareja, su número queda libre en el sistema, pero por regla operativa no se reasigna a otra pareja salvo decisión de ENC con motivo registrado.
+- RF-INS-13 **Tarjetas preimpresas:** el CAP toma una, **teclea su número** y el sistema lo liga a la pareja. Protecciones: rechaza un número que ya esté asignado a una pareja activa o que sea de la reserva central (informa el error y **no registra** la pareja); acepta cualquier otro número libre, aunque sea del rango de otra mesa, con un aviso que no bloquea si no es del rango de su mesa (`tarjeta_fuera_de_rango`); muestra el número en grande para confirmar.
+- RF-INS-14 Las tarjetas preimpresas se reparten por **rangos por mesa**: Infantil 1–250, Juvenil 251–500, Adulto 501–750, con **reserva central** 751–800 asignable solo por ENC. El rango es solo para repartir las tarjetas: el sistema no impide que una mesa use un número de otra, solo lo avisa (RF-INS-13). Total esperado: 750 (250 por categoría). Un número solo puede estar asignado a una pareja activa. Al darse de baja una pareja, su número queda libre en el sistema, pero por regla operativa no se reasigna a otra pareja salvo decisión de ENC con motivo registrado.
 - RF-INS-15 Se imprime la **hoja de confirmación y pago** (PDF generado al momento, buscando la pareja por **folio**) (2 copias por defecto: participante y archivo). Lleva datos, estilo, categoría y su origen, número de tarjeta, cuota a pagar, la leyenda "verifica la ortografía de tu nombre" y espacio de firma. Al firmar, pasa a *Confirmada*.
 - RF-INS-16 ENC revisa las categorías cambiadas a mano (filtro) antes de armar bloques.
 
@@ -365,4 +365,7 @@ Leyenda: **V** ver · **C** crear/capturar · **E** editar · **A** aprobar/acep
 ---
 
 ## Historial de cambios
+- **1.6** · 14-dic-2026 · El CAP solo puede cambiar la categoría hacia una superior; bajarla requiere al ENC (RF-INS-08). Antes podía elegir cualquiera. Elegir la categoría calculada no cuenta como cambio (RF-INS-08). El aviso de mesa compara con la categoría registrada, no con la calculada (RF-INS-07).
+- **1.5** · 12-dic-2026 · Un número libre que no es del rango de la mesa del capturador (de otra mesa o de ninguna) se acepta con el aviso `tarjeta_fuera_de_rango`, que no bloquea (RF-INS-13, RF-INS-14). En 1.4 se aceptaba sin aviso.
+- **1.4** · 11-dic-2026 · Cualquier mesa puede usar cualquier número libre, aunque sea del rango de otra, sin aviso; un número de la reserva central se **rechaza** y la pareja no se registra (RF-INS-13, RF-INS-14). Antes, un número de otra mesa o de la reserva solo se avisaba.
 - **1.3** · 1-dic-2026 · Rangos de tarjetas por mesa (Infantil 1–250, Juvenil 251–500, Adulto 501–750) y reserva central 751–800 solo para ENC (RF-INS-14, pendiente 7); al darse de baja una pareja su número queda libre, sin reasignación automática (RF-INS-14, RN-03); matriz del capturador: M01 `V` (solo lo que necesita la captura) y M03 `V,C,E` (su mesa) (§7); "enlace" de la pantalla pública en lugar de "token" (§3, RF-PUB-01, §7).

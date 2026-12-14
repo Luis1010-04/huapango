@@ -91,14 +91,31 @@ final class CalculadoraCategoria
             );
         }
 
-        if ($claveCategoriaMesa !== null && $claveCategoriaMesa !== $categoria->clave) {
-            $avisos[] = new Aviso(
-                AvisoInscripcion::CategoriaDistintaAMesa,
-                "Esta pareja corresponde a {$categoria->nombre}, llévala a la mesa {$categoria->nombre}.",
-            );
+        $avisoDeMesa = self::avisoDeMesa($categoria, $claveCategoriaMesa);
+        if ($avisoDeMesa !== null) {
+            $avisos[] = $avisoDeMesa;
         }
 
         return $avisos;
+    }
+
+    /**
+     * Aviso categoria_distinta_a_mesa (RF-INS-07) si la categoría de la pareja no es la de la mesa del
+     * capturador. En la previsualización es la calculada; en el alta, la registrada (la que eligió el
+     * capturador, si la cambió).
+     *
+     * @param  string|null  $claveCategoriaMesa  nula si no se indicó la mesa: no avisa
+     */
+    public static function avisoDeMesa(CategoriaPorEdad $categoria, ?string $claveCategoriaMesa): ?Aviso
+    {
+        if ($claveCategoriaMesa === null || $claveCategoriaMesa === $categoria->clave) {
+            return null;
+        }
+
+        return new Aviso(
+            AvisoInscripcion::CategoriaDistintaAMesa,
+            "Esta pareja corresponde a {$categoria->nombre}, llévala a la mesa {$categoria->nombre}.",
+        );
     }
 
     /**
