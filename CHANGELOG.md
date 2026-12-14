@@ -158,6 +158,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   comparaba con la calculada.
 - `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
   el mismo filtro de categorías activas que la previsualización.
+- Perfil `dev`: `vendor/` vive en el volumen nombrado `api-vendor` y ya no en el montaje de `api/`. En Windows
+  con Docker Desktop, `GET /auth/me` bajó de 2,7 s a 0,25 s (mediana) y el login, de 11 s a 0,75 s. `make up`
+  instala `vendor/` si falta o si cambió `composer.lock`, y hay un objetivo nuevo, `make vendor`. Al actualizar:
+  `make build && make up`. El IDE ya no ve `api/vendor`: ver `docs/ENTORNO.md` §10.
 
 ### Fixed
 

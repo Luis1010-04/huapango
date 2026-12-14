@@ -28,9 +28,9 @@ EXEC_IT    := $(DC) exec $(APP_SERVICE)
 ARTISAN    := $(EXEC) php artisan
 BACKUP_DIR := backups
 
-# Falla con mensaje claro si falta un binario de desarrollo en api/vendor/bin.
+# Falla con mensaje claro si falta un binario de desarrollo en vendor/bin (volumen api-vendor del contenedor).
 define require_bin
-@test -f api/vendor/bin/$(1) || { echo "ERROR: falta $(1) en api/vendor/bin. Ejecuta: make setup"; exit 1; }
+@$(EXEC) test -f vendor/bin/$(1) || { echo "ERROR: falta $(1) en vendor/bin. Ejecuta: make vendor"; exit 1; }
 endef
 
 .PHONY: help setup up down restart build ps logs shell tinker psql migrate seed fresh desbloquear test lint \
@@ -78,8 +78,9 @@ setup: _docker ## Primera instalación: .env, imágenes, dependencias, APP_KEY, 
 	$(ARTISAN) l5-swagger:generate
 	@echo "Listo. API: http://localhost:$(or $(HTTP_PORT),8080)/up   Swagger: http://localhost:$(or $(HTTP_PORT),8080)/api/documentation"
 
-up: _docker _env _deps ## Levanta los servicios del perfil activo y espera a que estén sanos
+up: _docker _env ## Levanta los servicios del perfil activo y espera a que estén sanos (en dev, sincroniza vendor/)
 	$(DC) up -d --wait
+	@$(MAKE) --no-print-directory _deps PROFILE=$(PROFILE)
 	@echo "API: http://localhost:$(or $(HTTP_PORT),8080)/up   Swagger: http://localhost:$(or $(HTTP_PORT),8080)/api/documentation"
 
 down: _docker _env ## Detiene y elimina los contenedores del perfil activo (conserva la base)
@@ -96,6 +97,16 @@ ps: _docker _env ## Estado de los contenedores
 
 logs: _docker _env ## Sigue los logs (opcional: S=servicio, TAIL=200)
 	$(DC) logs -f --tail=$(or $(TAIL),200) $(S)
+
+## ---------------------------------------------------------------------------
+## Dependencias de Composer (perfil dev): vendor/ vive en el volumen api-vendor, no en api/vendor
+## ---------------------------------------------------------------------------
+
+.PHONY: vendor
+vendor: _dev _running ## Instala vendor/ según composer.lock (make up lo hace solo si falta o cambió el lock)
+	@$(EXEC) test -w vendor || { echo "ERROR: el volumen api-vendor no es escribible. Reconstruye la imagen: make build && make up"; exit 1; }
+	$(EXEC) composer install --no-interaction --prefer-dist --no-progress
+	@$(EXEC) touch vendor/composer/installed.json
 
 ## ---------------------------------------------------------------------------
 ## Acceso a contenedores
@@ -212,9 +223,11 @@ _env:
 	@test -f .env || { echo "ERROR: falta .env en la raiz. Ejecuta: make setup"; exit 1; }
 	@test -f api/.env || { echo "ERROR: falta api/.env. Ejecuta: make setup"; exit 1; }
 
+# Lo llama make up (dev): instala vendor/ si falta o si composer.lock es más nuevo que la última instalación.
 _deps:
-	@if [ "$(PROFILE)" = dev ] && [ ! -f api/vendor/autoload.php ]; then \
-	    echo "ERROR: faltan las dependencias de Composer en api/vendor. Ejecuta: make setup"; exit 1; \
+	@if [ "$(PROFILE)" = dev ] && ! $(EXEC) sh -c 'test -f vendor/autoload.php && test ! composer.lock -nt vendor/composer/installed.json'; then \
+	    echo "-> vendor/ falta o composer.lock cambio: instalando dependencias de Composer"; \
+	    $(MAKE) --no-print-directory vendor PROFILE=$(PROFILE); \
 	fi
 
 _dev:

@@ -1,6 +1,6 @@
 # Entorno de trabajo
 
-Versión 0.3 · 1-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos que mandan son el [`Makefile`](../Makefile), [`docker-compose.yml`](../docker-compose.yml) y los dos `.env.example`; si este documento difiere de ellos, hay que corregir este documento.
+Versión 0.4 · 14-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos que mandan son el [`Makefile`](../Makefile), [`docker-compose.yml`](../docker-compose.yml) y los dos `.env.example`; si este documento difiere de ellos, hay que corregir este documento.
 
 ## 1. Requisitos
 
@@ -29,7 +29,7 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 1. Copia `.env.example` a `.env` (raíz) si no existe, con una `DB_PASSWORD` aleatoria y, en Linux/WSL, tu `APP_UID`/`APP_GID`.
 2. Copia `api/.env.example` a `api/.env` si no existe.
 3. Construye las imágenes del perfil activo.
-4. En el perfil `dev`, instala las dependencias de Composer en `api/vendor`.
+4. En el perfil `dev`, instala las dependencias de Composer en el volumen `api-vendor`, no en el `api/vendor` de tu disco (§10).
 5. Genera `APP_KEY` en `api/.env` si está vacía.
 6. Levanta los servicios y espera a que estén sanos.
 7. Ejecuta las migraciones.
@@ -41,7 +41,7 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 | Servicio | Perfil | Función | Puerto |
 |---|---|---|---|
 | `db` | `dev`, `evento` | PostgreSQL 17 (volumen `db-data`) | **No se publica**; se entra con `make psql` |
-| `app` | `dev` | PHP-FPM 8.4 con el código montado desde `api/` y dependencias de desarrollo | Interno (9000) |
+| `app` | `dev` | PHP-FPM 8.4 con el código montado desde `api/`, `vendor/` en el volumen `api-vendor` (§10) y dependencias de desarrollo | Interno (9000) |
 | `app-evento` | `evento` | PHP-FPM 8.4, imagen inmutable sin dependencias de desarrollo (volumen `api-storage`) | Interno (9000) |
 | `proxy` | `dev`, `evento` | Nginx sin privilegios | `HTTP_BIND:HTTP_PORT` → 8080 (por defecto `127.0.0.1:8080`) |
 
@@ -58,9 +58,10 @@ El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy 
 |---|---|
 | `help` | Lista los objetivos y el perfil activo |
 | `setup` | Primer arranque completo (ver §2) |
-| `up` / `down` / `restart` | Levantar y esperar a que estén sanos / bajar (conserva la base) / reiniciar |
+| `up` / `down` / `restart` | Levantar y esperar a que estén sanos (en `dev`, además instala `vendor/` si falta o si cambió `composer.lock`) / bajar (conserva la base) / reiniciar |
 | `build` | Construir las imágenes del perfil activo |
 | `ps` / `logs` | Estado y registros (`make logs S=<servicio> TAIL=200`) |
+| `vendor` | `composer install` en el volumen `api-vendor`, según `composer.lock`. `make up` lo corre solo cuando hace falta. Solo `dev` (§10) |
 | `shell` | Shell en el contenedor del API (`app` o `app-evento`, según el perfil) |
 | `tinker` | Laravel Tinker |
 | `psql` | psql en la base de la aplicación |
@@ -185,14 +186,34 @@ El MVP usa HTTP dentro de una red cerrada (HTTPS queda como mejora, ver `.ai/gui
 ## 9. Problemas comunes
 | Síntoma | Causa probable |
 |---|---|
-| Todo va muy lento | Repositorio en `C:\` o `/mnt/c/...` en vez del sistema de archivos de WSL |
+| Todo va muy lento | Repositorio en `C:\` o `/mnt/c/...` en vez del sistema de archivos de WSL: cada archivo leído desde el montaje cuesta caro. Ver §10 |
 | `bad interpreter` o `^M` | Saltos de línea CRLF |
 | Puerto ocupado | Otro servicio en el `HTTP_PORT` (8080); cámbialo en `.env` |
 | Docker se queda sin memoria | Limitar o aumentar la memoria de WSL2 |
 | Un contenedor se reinicia solo (`OOMKilled` en `docker inspect`) | Superó su `mem_limit`; súbelo en `docker-compose.yml` |
 | No aparece Swagger | Falta `make docs`, `L5_SWAGGER_GENERATE_ALWAYS`, o estás en el perfil `evento` |
 | `additional privileges requested: --allow=fs.read=...` al construir | Git Bash con la unidad en minúscula; ver §1 |
-| `ERROR: falta ... en api/vendor/bin` | Faltan las dependencias de desarrollo: `make setup` |
+| `ERROR: falta ... en vendor/bin` | Faltan las dependencias de desarrollo en el volumen `api-vendor`: `make vendor` |
+| `el volumen api-vendor no es escribible` | La imagen `dev` es anterior al volumen `api-vendor`: `make build && make up` |
 | `el servicio 'app' no esta corriendo` | Los servicios están abajo: `make up` |
 | Las pruebas se niegan a correr | La salvaguarda de `api/tests/TestCase.php` exige una base que termine en `_test` |
 | Acentos corruptos en mensajes de `make` | El `make` nativo de Windows; por eso las recetas del Makefile van sin acentos |
+
+## 10. Rendimiento del perfil `dev` en Windows
+
+Con Docker Desktop, un repositorio en `C:\` llega al contenedor por un montaje **9p** (`drvfs`): cada `stat()` o lectura de un archivo cruza de Windows a la máquina virtual de Docker. Medido: un `stat()` cuesta entre 1,2 y 1,7 ms en el montaje y 4 µs en el disco del contenedor. Cada petición a Laravel carga unos 600 archivos PHP, casi todos de `vendor/`, así que cualquier petición tardaba segundos aunque no hiciera nada (`/up` incluido). Dentro del sistema de archivos de WSL o en Linux el montaje no tiene ese costo.
+
+### `vendor/` en un volumen (`api-vendor`)
+En el perfil `dev`, `vendor/` vive en el volumen nombrado `api-vendor`, montado sobre `/var/www/html/vendor`. El resto de `api/` sigue montado desde tu disco. Solo con esto, `GET /auth/me` bajó de 2,7 s a 0,25 s (mediana).
+- **Cómo se llena.** `make setup` instala las dependencias en el volumen. Después, `make up` corre `make vendor` (`composer install`) si `vendor/` está vacío o si `composer.lock` es más nuevo que la última instalación, por ejemplo tras un `git pull` o un cambio de rama. `make vendor` lo hace a mano.
+- **Agregar o actualizar paquetes.** Dentro del contenedor, como siempre: `docker compose exec app composer require <paquete>` o `docker compose exec app composer update <paquete>`. Composer escribe `composer.json` y `composer.lock` en tu disco (se suben a Git) y los paquetes en el volumen.
+- **Borrarlo.** `make clean VOLUMES=1` también borra `api-vendor` (y la base); el siguiente `make up` lo vuelve a llenar.
+- **El IDE.** El contenedor ya no usa el `api/vendor` de tu disco: en un clon nuevo queda vacío y, si venías de antes, conserva una copia vieja que puedes borrar. Para que el IDE (Intelephense, PhpStorm) encuentre las clases de los paquetes, copia el volumen a tu disco, y repítelo cuando cambien las dependencias:
+
+  ```sh
+  docker compose cp app:/var/www/html/vendor/. api/vendor/
+  ```
+
+  Sin copia: abre el proyecto dentro del contenedor (VS Code Dev Containers) o trabaja dentro de WSL (§1).
+- **Imagen.** La imagen `dev` crea `/var/www/html/vendor` con dueño `app` para que el volumen nazca escribible. Si al actualizar aparece `el volumen api-vendor no es escribible`, reconstruye la imagen: `make build && make up`.
+- **Perfil `evento`.** No cambia: `vendor/` va dentro de la imagen `prod` y no hay montaje de código.

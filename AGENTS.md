@@ -47,7 +47,7 @@ Los documentos cambian con el proyecto. Un cambio de reglas se hace por PR **sob
 - Mensajes de validación en español de México (`es_MX`) en todas las respuestas `422` (el formato `application/problem+json` ya existe; hoy solo el login trae sus mensajes en español).
 
 ## 5. Comandos (siempre vía `make`, desde la raíz; ver [`docs/ENTORNO.md`](docs/ENTORNO.md))
-`make setup` · `make up` · `make down` · `make restart` · `make build` · `make ps` · `make logs` · `make shell` · `make tinker` · `make psql` · `make migrate` · `make seed` · `make fresh` · `make desbloquear` · `make test` · `make lint` · `make lint-fix` · `make analyse` · `make docs` · `make ci` · `make backup` · `make restore` · `make clean`. `make help` los lista.
+`make setup` · `make up` · `make down` · `make restart` · `make build` · `make ps` · `make logs` · `make vendor` · `make shell` · `make tinker` · `make psql` · `make migrate` · `make seed` · `make fresh` · `make desbloquear` · `make test` · `make lint` · `make lint-fix` · `make analyse` · `make docs` · `make ci` · `make backup` · `make restore` · `make clean`. `make help` los lista.
 
 Nunca ejecutes `php`, `composer` ni `artisan` en tu máquina. Lo que no tenga objetivo de `make` se corre dentro del contenedor, desde la raíz:
 
@@ -60,6 +60,7 @@ docker compose exec app php artisan boost:update
 - Los comandos de **Laravel Boost** también van siempre con `docker compose exec app`.
 - Si una guía generada (`api/CLAUDE.md`) indica `php artisan …` o `vendor/bin/…`, antepón `docker compose exec app`.
 - `app` es el servicio del perfil `dev`. En el perfil `evento` se llama `app-evento` y no trae dependencias de desarrollo (sin pruebas, Pint ni Larastan).
+- En `dev`, `vendor/` vive en el volumen `api-vendor`, no en el `api/vendor` de tu disco (por rendimiento: [`docs/ENTORNO.md`](docs/ENTORNO.md) §10). `make up` lo instala si falta o si cambió `composer.lock`; `composer require`/`update` van dentro del contenedor y actualizan los dos.
 
 ## 6. Convenciones de código
 - **Idioma:** el dominio va en **español** (tablas, columnas, clases de negocio: `Pareja`, `Integrante`, `Tarjeta`, `Mesa`), según el glosario. La infraestructura de Laravel va en inglés (`Controller`, `Request`, `Policy`). Mensajes al usuario en español de México.
