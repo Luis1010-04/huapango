@@ -60,7 +60,7 @@ docker compose exec app php artisan boost:update
 - Los comandos de **Laravel Boost** también van siempre con `docker compose exec app`.
 - Si una guía generada (`api/CLAUDE.md`) indica `php artisan …` o `vendor/bin/…`, antepón `docker compose exec app`.
 - `app` es el servicio del perfil `dev`. En el perfil `evento` se llama `app-evento` y no trae dependencias de desarrollo (sin pruebas, Pint ni Larastan).
-- En `dev`, `vendor/` vive en el volumen `api-vendor`, no en el `api/vendor` de tu disco (por rendimiento: [`docs/ENTORNO.md`](docs/ENTORNO.md) §10). `make up` lo instala si falta o si cambió `composer.lock`; `composer require`/`update` van dentro del contenedor y actualizan los dos.
+- En `dev`, `vendor/` vive en el volumen `api-vendor`, no en el `api/vendor` de tu disco (por rendimiento: [`docs/ENTORNO.md`](docs/ENTORNO.md) §10). `make up` lo instala si falta o si cambió `composer.lock`; `composer require`/`update` van dentro del contenedor y actualizan los dos. Si el entorno va lento, sigue el diagnóstico de esa misma sección, que también tiene la tabla de tiempos.
 
 ## 6. Convenciones de código
 - **Idioma:** el dominio va en **español** (tablas, columnas, clases de negocio: `Pareja`, `Integrante`, `Tarjeta`, `Mesa`), según el glosario. La infraestructura de Laravel va en inglés (`Controller`, `Request`, `Policy`). Mensajes al usuario en español de México.

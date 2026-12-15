@@ -166,6 +166,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   memoria para cadenas y archivos, JIT apagado y caché de rutas de 10 minutos (`zz-dev.ini`). `GET /auth/me`
   bajó de 254 a 107 ms (mediana) y el login, de 0,75 a 0,37 s. Un cambio en el código se ve en el API como
   mucho unos 3 s después. Al actualizar: `make build && make up`.
+- `docs/ENTORNO.md` v0.4, §10 "Rendimiento del perfil `dev` en Windows": tabla de tiempos antes y después,
+  cómo diagnosticar un entorno lento, cómo levantar otra copia del repositorio a la vez (`COMPOSE_PROJECT_NAME`,
+  comentada en `.env.example`), la opción de trabajar dentro de WSL y por qué el evento debe correr en Linux sin
+  montajes de código. README y `AGENTS.md` remiten a esa sección.
 
 ### Fixed
 

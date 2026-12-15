@@ -145,6 +145,9 @@ Abre Claude Code en la **raíz del monorepo** con el perfil `dev` levantado.
   funciona. Si `docker compose build` falla con `additional privileges requested: --allow=fs.read=...`, la
   terminal arrancó con la unidad en minúscula (`c:\`, pasa en la terminal de VS Code); entra con
   `cd "C:/ruta/al/huapango"` (C mayúscula). Es un bug de Compose/buildx con la letra de unidad.
+- Con el repositorio en `C:\`, el perfil `dev` responde en unos 0,1 s: `vendor/` vive en un volumen de Docker
+  (no en `api/vendor`) y OPcache revisa el código cada 2 s. Cómo lo ve el IDE, cómo actualizar dependencias y
+  cómo diagnosticar lentitud: [`docs/ENTORNO.md`](docs/ENTORNO.md) §10.
 - Los mensajes de las recetas del Makefile van sin acentos: el `make` nativo de Windows los corrompe.
 
 ## Documentación
