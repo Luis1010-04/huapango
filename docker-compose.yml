@@ -94,6 +94,9 @@ services:
     volumes:
       - ./api:/var/www/html
       - composer-cache:/home/app/.composer
+      # vendor/ en un volumen, fuera del montaje: en Docker Desktop (Windows) leer sus miles de archivos
+      # desde el montaje hacía tardar segundos cada petición (docs/ENTORNO.md §10). Lo llena make up.
+      - api-vendor:/var/www/html/vendor
       # Guías propias para Laravel Boost: fuente única en la raíz del monorepo.
       - ./.ai/guidelines:/var/www/html/.ai/guidelines:ro
       # Documentos de la raíz, solo lectura: las pruebas comparan la tabla central de permisos
@@ -173,3 +176,4 @@ volumes:
   db-data:
   api-storage:
   composer-cache:
+  api-vendor:

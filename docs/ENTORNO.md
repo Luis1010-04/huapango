@@ -1,6 +1,6 @@
 # Entorno de trabajo
 
-Versión 0.3 · 1-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos que mandan son el [`Makefile`](../Makefile), [`docker-compose.yml`](../docker-compose.yml) y los dos `.env.example`; si este documento difiere de ellos, hay que corregir este documento.
+Versión 0.4 · 14-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos que mandan son el [`Makefile`](../Makefile), [`docker-compose.yml`](../docker-compose.yml) y los dos `.env.example`; si este documento difiere de ellos, hay que corregir este documento.
 
 ## 1. Requisitos
 
@@ -12,7 +12,7 @@ Versión 0.3 · 1-dic-2026. Pasos, objetivos de `make` y reglas. Los archivos qu
 
 **Regla clave:** clona y trabaja el repositorio **dentro del sistema de archivos de WSL** (por ejemplo `~/proyectos/huapango`), no en `C:\` ni en `/mnt/c/...`. Ahí los volúmenes montados son mucho más rápidos y los permisos coinciden (`make setup` pone tu `APP_UID`/`APP_GID` en `.env`).
 
-**Solución alterna: Git Bash.** Funciona con el `make` nativo de Windows (por ejemplo `winget install ezwinports.make`). Si `docker compose build` falla con `additional privileges requested: --allow=fs.read=...`, la terminal arrancó con la unidad en minúscula (`c:\`, pasa en la terminal de VS Code): entra con `cd "C:/ruta/al/huapango"` (C mayúscula). Es un bug de Compose/buildx con la letra de unidad.
+**Solución alterna: Git Bash.** Con el repositorio en `C:\`, el perfil `dev` responde en unos 0,1 s gracias al volumen de `vendor/` y a OPcache (§10). Funciona con el `make` nativo de Windows (por ejemplo `winget install ezwinports.make`). Si `docker compose build` falla con `additional privileges requested: --allow=fs.read=...`, la terminal arrancó con la unidad en minúscula (`c:\`, pasa en la terminal de VS Code): entra con `cd "C:/ruta/al/huapango"` (C mayúscula). Es un bug de Compose/buildx con la letra de unidad.
 
 ### Linux
 Docker Engine con Compose v2 y GNU Make.
@@ -29,7 +29,7 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 1. Copia `.env.example` a `.env` (raíz) si no existe, con una `DB_PASSWORD` aleatoria y, en Linux/WSL, tu `APP_UID`/`APP_GID`.
 2. Copia `api/.env.example` a `api/.env` si no existe.
 3. Construye las imágenes del perfil activo.
-4. En el perfil `dev`, instala las dependencias de Composer en `api/vendor`.
+4. En el perfil `dev`, instala las dependencias de Composer en el volumen `api-vendor`, no en el `api/vendor` de tu disco (§10).
 5. Genera `APP_KEY` en `api/.env` si está vacía.
 6. Levanta los servicios y espera a que estén sanos.
 7. Ejecuta las migraciones.
@@ -41,7 +41,7 @@ No se necesita PHP, Composer ni PostgreSQL en la máquina: todo corre en contene
 | Servicio | Perfil | Función | Puerto |
 |---|---|---|---|
 | `db` | `dev`, `evento` | PostgreSQL 17 (volumen `db-data`) | **No se publica**; se entra con `make psql` |
-| `app` | `dev` | PHP-FPM 8.4 con el código montado desde `api/` y dependencias de desarrollo | Interno (9000) |
+| `app` | `dev` | PHP-FPM 8.4 con el código montado desde `api/`, `vendor/` en el volumen `api-vendor` (§10) y dependencias de desarrollo | Interno (9000) |
 | `app-evento` | `evento` | PHP-FPM 8.4, imagen inmutable sin dependencias de desarrollo (volumen `api-storage`) | Interno (9000) |
 | `proxy` | `dev`, `evento` | Nginx sin privilegios | `HTTP_BIND:HTTP_PORT` → 8080 (por defecto `127.0.0.1:8080`) |
 
@@ -58,9 +58,10 @@ El frontend (`web/`) se agregará como el servicio `web` detrás del proxy; hoy 
 |---|---|
 | `help` | Lista los objetivos y el perfil activo |
 | `setup` | Primer arranque completo (ver §2) |
-| `up` / `down` / `restart` | Levantar y esperar a que estén sanos / bajar (conserva la base) / reiniciar |
+| `up` / `down` / `restart` | Levantar y esperar a que estén sanos (en `dev`, además instala `vendor/` si falta o si cambió `composer.lock`) / bajar (conserva la base) / reiniciar |
 | `build` | Construir las imágenes del perfil activo |
 | `ps` / `logs` | Estado y registros (`make logs S=<servicio> TAIL=200`) |
+| `vendor` | `composer install` en el volumen `api-vendor`, según `composer.lock`. `make up` lo corre solo cuando hace falta. Solo `dev` (§10) |
 | `shell` | Shell en el contenedor del API (`app` o `app-evento`, según el perfil) |
 | `tinker` | Laravel Tinker |
 | `psql` | psql en la base de la aplicación |
@@ -103,6 +104,7 @@ Hay **dos** `.env.example`, cada uno con su `.env`. `make setup` crea ambos. Nin
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Fuente única de la base: inicializan `db` y Compose las inyecta en `app`/`app-evento`, donde tienen prioridad sobre `api/.env`. `make setup` genera `DB_PASSWORD` |
 | `DB_TEST_DATABASE` | Base de pruebas (`huapango_test`), creada al inicializar el volumen. Vacía en el evento |
 | `APP_UID`, `APP_GID` | Usuario de la imagen `dev`. En Linux/WSL, los tuyos (`make setup` los pone); en Windows sin WSL se quedan en 1000 |
+| `COMPOSE_PROJECT_NAME` | Opcional, comentada en el ejemplo. Solo para levantar otra copia del repositorio a la vez, con contenedores y volúmenes propios (§10). Sin ella, el proyecto se llama `huapango` |
 
 Si cambias `DB_PASSWORD` después de crear el volumen, PostgreSQL conserva la anterior: bórralo con `make clean VOLUMES=1`.
 
@@ -185,14 +187,106 @@ El MVP usa HTTP dentro de una red cerrada (HTTPS queda como mejora, ver `.ai/gui
 ## 9. Problemas comunes
 | Síntoma | Causa probable |
 |---|---|
-| Todo va muy lento | Repositorio en `C:\` o `/mnt/c/...` en vez del sistema de archivos de WSL |
+| Todo va muy lento | Repositorio en `C:\` o `/mnt/c/...` en vez del sistema de archivos de WSL: cada archivo leído desde el montaje cuesta caro. Ver §10 |
 | `bad interpreter` o `^M` | Saltos de línea CRLF |
 | Puerto ocupado | Otro servicio en el `HTTP_PORT` (8080); cámbialo en `.env` |
 | Docker se queda sin memoria | Limitar o aumentar la memoria de WSL2 |
 | Un contenedor se reinicia solo (`OOMKilled` en `docker inspect`) | Superó su `mem_limit`; súbelo en `docker-compose.yml` |
 | No aparece Swagger | Falta `make docs`, `L5_SWAGGER_GENERATE_ALWAYS`, o estás en el perfil `evento` |
 | `additional privileges requested: --allow=fs.read=...` al construir | Git Bash con la unidad en minúscula; ver §1 |
-| `ERROR: falta ... en api/vendor/bin` | Faltan las dependencias de desarrollo: `make setup` |
+| `ERROR: falta ... en vendor/bin` | Faltan las dependencias de desarrollo en el volumen `api-vendor`: `make vendor` |
+| `el volumen api-vendor no es escribible` | La imagen `dev` es anterior al volumen `api-vendor`: `make build && make up` |
 | `el servicio 'app' no esta corriendo` | Los servicios están abajo: `make up` |
+| Un cambio en el código no se ve en el API | OPcache revisa los archivos cada 2 s: espera unos 3 s y repite la petición (§10). Las pruebas siempre ven el código actual |
+| Otra copia del repositorio dejó de responder al levantar esta | Las dos usan el proyecto `huapango`: dale a una su propio `COMPOSE_PROJECT_NAME`, `HTTP_PORT` y `DOCKER_SUBNET` (§10) |
 | Las pruebas se niegan a correr | La salvaguarda de `api/tests/TestCase.php` exige una base que termine en `_test` |
 | Acentos corruptos en mensajes de `make` | El `make` nativo de Windows; por eso las recetas del Makefile van sin acentos |
+
+## 10. Rendimiento del perfil `dev` en Windows
+
+Con Docker Desktop, un repositorio en `C:\` llega al contenedor por un montaje **9p** (`drvfs`): cada `stat()` o lectura de un archivo cruza de Windows a la máquina virtual de Docker. Medido: un `stat()` cuesta entre 1,2 y 1,7 ms en el montaje y 4 µs en el disco del contenedor. Cada petición a Laravel carga unos 600 archivos PHP, casi todos de `vendor/`, así que cualquier petición tardaba segundos aunque no hiciera nada (`/up` incluido). Dentro del sistema de archivos de WSL o en Linux el montaje no tiene ese costo.
+
+### `vendor/` en un volumen (`api-vendor`)
+En el perfil `dev`, `vendor/` vive en el volumen nombrado `api-vendor`, montado sobre `/var/www/html/vendor`. El resto de `api/` sigue montado desde tu disco. Solo con esto, `GET /auth/me` bajó de 2,7 s a 0,25 s (mediana).
+- **Cómo se llena.** `make setup` instala las dependencias en el volumen. Después, `make up` corre `make vendor` (`composer install`) si `vendor/` está vacío o si `composer.lock` es más nuevo que la última instalación, por ejemplo tras un `git pull` o un cambio de rama. `make vendor` lo hace a mano.
+- **Agregar o actualizar paquetes.** Dentro del contenedor, como siempre: `docker compose exec app composer require <paquete>` o `docker compose exec app composer update <paquete>`. Composer escribe `composer.json` y `composer.lock` en tu disco (se suben a Git) y los paquetes en el volumen.
+- **Borrarlo.** `make clean VOLUMES=1` también borra `api-vendor` (y la base); el siguiente `make up` lo vuelve a llenar.
+- **El IDE.** El contenedor ya no usa el `api/vendor` de tu disco: en un clon nuevo queda vacío y, si venías de antes, conserva una copia vieja que puedes borrar. Para que el IDE (Intelephense, PhpStorm) encuentre las clases de los paquetes, copia el volumen a tu disco, y repítelo cuando cambien las dependencias:
+
+  ```sh
+  docker compose cp app:/var/www/html/vendor/. api/vendor/
+  ```
+
+  Sin copia: abre el proyecto dentro del contenedor (VS Code Dev Containers) o trabaja dentro de WSL (§1).
+- **Imagen.** La imagen `dev` crea `/var/www/html/vendor` con dueño `app` para que el volumen nazca escribible. Si al actualizar aparece `el volumen api-vendor no es escribible`, reconstruye la imagen: `make build && make up`.
+- **Perfil `evento`.** No cambia: `vendor/` va dentro de la imagen `prod` y no hay montaje de código.
+
+### OPcache y caché de rutas en `dev`
+`api/docker/php/conf.d/zz-dev.ini` (dentro de la imagen `dev`; tras cambiarlo, `make build && make up`):
+- `opcache.revalidate_freq = 2`: OPcache revisa si un archivo cambió cada 2 s, no en cada petición (antes, `0`: un `stat()` al montaje por cada uno de los ~600 archivos, en cada petición). **Un cambio en el código se ve en el API como mucho unos 3 s después** (medido editando desde Windows); si una prueba manual muestra el código anterior, repite la petición.
+- `opcache.interned_strings_buffer = 16`, `opcache.max_accelerated_files = 20000` (en `vendor/` hay unos 10 000 archivos PHP), JIT apagado (`opcache.jit = disable`, `jit_buffer_size = 0`).
+- `realpath_cache_size = 4096K` y `realpath_cache_ttl = 600`: cada proceso de PHP-FPM recuerda 10 minutos las rutas ya resueltas (antes, 2).
+- Las pruebas y Artisan corren en el CLI, sin OPcache (`opcache.enable_cli = 0`), así que siempre ven el código actual.
+
+### Mediciones
+Mismo equipo para todas: Windows 11, Docker Desktop con backend WSL2, repositorio en `C:\`, 8 CPU. `curl` desde Git Bash a `127.0.0.1`: 3 logins (`cap-juvenil`) y 20 peticiones de cada ruta, una tras otra. Varían entre corridas: tómalas como orden de magnitud.
+
+| Medida | Antes | + `vendor/` en volumen | + OPcache cada 2 s | Perfil `evento` |
+|---|---|---|---|---|
+| `POST /auth/login`, mediana | 11 153 ms | 752 ms | 366 ms | 332 ms |
+| `GET /auth/me`, mediana | 2 743 ms | 254 ms | 107 ms | 51 ms |
+| `GET /auth/me`, p95 | 4 962 ms | 314 ms | 173 ms | 62 ms |
+| `GET /up` (sin token ni base), mediana | 2 240 ms | 161 ms | 69 ms | 10 ms |
+| `GET /healthz` (solo Nginx), mediana | 4 ms | 5 ms | 3 ms | 3 ms |
+| `php artisan about` | 10,0 s | 1,6 s | 1,1 s | — |
+| `make ci` completo | 824 s | 146 s | 142 s | — |
+
+El login no baja de unos 0,3 s, tampoco en `evento`: casi todo es el hash del PIN (`BCRYPT_ROUNDS=12`), que es deliberado y no se toca. Las pruebas usan 4 rondas (`api/phpunit.xml`).
+
+### Si el entorno va lento: cómo diagnosticarlo
+1. **Separa Nginx de PHP.** Compara `/healthz` (solo Nginx) con `/up` (Laravel, sin token ni base de datos):
+
+   ```sh
+   for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{time_total}\n' http://127.0.0.1:8080/healthz; done
+   for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{time_total}\n' http://127.0.0.1:8080/up; done
+   ```
+
+   `/healthz` debe tardar milisegundos. Si `/up` tarda más de unos 0,2 s, el problema está en PHP o en el montaje, no en tu código ni en la base.
+2. **`vendor/` debe estar en el volumen (ext4), no en el montaje (9p).** Si no sale ninguna línea, la imagen o los contenedores son anteriores a este cambio: `make build && make up`.
+
+   ```sh
+   docker compose exec app sh -c 'grep " /var/www/html/vendor " /proc/mounts'
+   ```
+
+3. **OPcache y caché de rutas.** Deben verse `opcache.revalidate_freq => 2` y `realpath_cache_ttl => 600`. El CLI lee los mismos `.ini` que PHP-FPM, salvo `opcache.enable_cli`.
+
+   ```sh
+   docker compose exec app php -i | grep -E 'opcache.revalidate_freq|realpath_cache_ttl'
+   ```
+
+4. **Costo del montaje.** Un `stat()` en el montaje de `C:\` cuesta alrededor de 1 ms; en WSL o Linux, microsegundos.
+
+   ```sh
+   docker compose exec app php -r '$t = hrtime(true); for ($i = 0; $i < 1000; $i++) { clearstatcache(); filemtime("artisan"); } echo (hrtime(true) - $t) / 1e6, " us por stat\n";'
+   ```
+
+5. **Xdebug.** La imagen no lo instala (`docker compose exec app php -m` no lo lista). Si alguien lo agrega, que quede apagado por defecto (`XDEBUG_MODE=off`) y se encienda solo para depurar: con Xdebug activo, cada petición es varias veces más lenta.
+6. **Otra copia del repositorio levantada.** Varias copias con el mismo nombre de proyecto comparten contenedores y volúmenes; ver la sección siguiente.
+
+### Varias copias a la vez (otro clon o un worktree)
+`docker-compose.yml` fija el nombre de proyecto `huapango`: dos copias levantadas con la configuración por omisión usan los **mismos** contenedores y volúmenes (la base, `api-vendor`), y la segunda reemplaza a la primera. Para tener otra copia levantada a la vez, crea su `.env` **antes** de `make setup`, con nombre de proyecto, puerto y subred propios:
+
+```sh
+cp .env.example .env
+sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')/" .env
+# En .env: COMPOSE_PROJECT_NAME=huapango-2, HTTP_PORT=8082, DOCKER_SUBNET=172.30.1.0/24
+make setup
+```
+
+Las imágenes sí son comunes a todas las copias (`huapango-api:dev` y `huapango-api:evento`): construir en una cambia la imagen que la otra usará en su próximo `make up`.
+
+### El repositorio dentro de WSL (evaluado; no hace falta con lo anterior)
+Clonar en el disco de WSL (`~/proyectos/huapango`, §1) quita el costo del montaje para todo `api/`, no solo para `vendor/`, y los permisos coinciden (`make setup` pone tu `APP_UID`/`APP_GID`). A cambio, cada persona instala WSL2 con Ubuntu y trabaja desde ahí: `git`, `make` y sus credenciales dentro de WSL, el editor conectado a WSL (VS Code con la extensión WSL o PhpStorm) y los archivos visibles desde Windows en `\\wsl$\Ubuntu\...`, donde el Explorador va lento. El `.env` y el `api/.env` se vuelven a crear en la copia nueva (`make setup`). Con `vendor/` en el volumen y OPcache cada 2 s, el repositorio en `C:\` ya responde en unos 0,1 s, así que WSL queda como mejora, no como requisito.
+
+### El evento
+El rendimiento del evento no depende del montaje: el perfil `evento` no monta código (`app-evento` solo monta el volumen `api-storage` en `storage/`), `vendor/` va dentro de la imagen `prod` y OPcache no revalida. Medido en este mismo equipo con Docker Desktop: `GET /auth/me` en 51 ms y `/up` en 10 ms (tabla de arriba). Para el evento, el servidor debe correr en **Linux sin montajes de código**: además de no tener la capa de Docker Desktop, conserva la IP de cada tableta (§8).

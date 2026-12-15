@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 #
 # Imagen del API (Laravel 13 + PHP-FPM).
-#   target "dev":  dependencias de desarrollo; el código se monta desde ./api (perfil "dev").
+#   target "dev":  dependencias de desarrollo; el código se monta desde ./api y vendor/ vive en
+#                  el volumen api-vendor (perfil "dev").
 #   target "prod": imagen inmutable sin dependencias de desarrollo (perfil "evento").
 # No se copian secretos: .env queda fuera por .dockerignore; la configuración llega por variables de entorno.
 
@@ -59,8 +60,8 @@ COPY --from=composer-bin /usr/bin/composer /usr/local/bin/composer
 COPY docker/php/conf.d/zz-dev.ini "$PHP_INI_DIR/conf.d/zz-dev.ini"
 
 ENV COMPOSER_HOME=/home/app/.composer
-# El volumen de caché de Composer hereda este dueño al crearse.
-RUN install -d -o app -g app /home/app/.composer
+# Los volúmenes de caché de Composer y de vendor/ (api-vendor) heredan este dueño al crearse.
+RUN install -d -o app -g app /home/app/.composer /var/www/html/vendor
 USER app
 
 # ---------------------------------------------------------------------------
