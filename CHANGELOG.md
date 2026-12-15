@@ -164,6 +164,11 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   apellido materno opcional (RF-INS-05); solo el administrador técnico gestiona el alta masiva por CSV, antes también
   el encargado (RF-INS-01); aviso si los dos integrantes se llaman igual (RF-INS-12); alcance y perfiles de la consulta
   de parejas (§7). `API.md` (v0.4) y `DATABASE.md` (v0.5) citan v1.7, y la especificación OpenAPI declara 0.4.0.
+- `POST /parejas` y `POST /parejas/previsualizacion` comparten normalización, reglas y mensajes
+  (`DatosDeParejaRequest`). Nombres, apellidos, municipio y grupo se guardan en Unicode NFC, con un solo espacio entre
+  palabras, y deben tener al menos una letra; `telefono` exige al menos 7 dígitos; `estilo` no distingue mayúsculas.
+  La previsualización valida ahora todos los campos del alta que vengan; solo la edad es obligatoria.
+- `categoria_observacion` sin `categoria_manual` responde `422 validacion`; antes se ignoraba en silencio.
 
 ### Fixed
 
@@ -193,6 +198,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false` en Compose).
 - `docs/ENTORNO.md` §8: lista de verificación de la red del evento (Wi-Fi exclusivo del personal, WPA2/WPA3,
   clave limitada y red aparte para el público) y el sistema operativo del servidor como decisión pendiente.
+- `POST /parejas` acepta `observaciones` con saltos de línea de Windows (`\r\n`) y los guarda como `\n`; antes daba 422.
+- Repetir la `Idempotency-Key` con el mismo contenido escrito con otros espacios, otra forma Unicode u otro tipo de
+  salto de línea responde `200` con la misma pareja; antes daba `409`.
 
 ### Security
 

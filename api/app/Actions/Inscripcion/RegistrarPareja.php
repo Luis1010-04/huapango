@@ -286,10 +286,9 @@ final class RegistrarPareja
                 ->exists();
 
             if ($duplicado) {
-                $nombre = trim("{$integrante->nombres} {$integrante->apellido_paterno} {$integrante->apellido_materno}");
                 $avisos[] = new Aviso(
                     AvisoInscripcion::NombreDuplicado,
-                    "{$nombre} ya está inscrito en otra pareja; revisa que no sea la misma persona.",
+                    "{$integrante->nombreCompleto()} ya está inscrito en otra pareja; revisa que no sea la misma persona.",
                 );
             }
         }

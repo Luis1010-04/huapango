@@ -4,58 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Inscripcion;
 
-use App\Rules\ListaEnJson;
-use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
+use App\Domain\Inscripcion\TextoDeCaptura;
 
 /**
- * Datos de la previsualización (docs/API.md §4.1): la misma forma que el alta, por ahora con la edad
- * de cada integrante y, opcional, el número de tarjeta (solo para el aviso tarjeta_fuera_de_rango). El
- * permiso lo exige la ruta (inscripciones.crear con la habilidad registro:escribir).
+ * Datos de la previsualización (docs/API.md §4.1): la misma forma que el alta, con la misma
+ * normalización y las mismas reglas (DatosDeParejaRequest), pero solo la edad de cada integrante es
+ * obligatoria: el capturador puede previsualizar a medio llenar el formulario.
  */
-final class PrevisualizarParejaRequest extends FormRequest
+final class PrevisualizarParejaRequest extends DatosDeParejaRequest
 {
-    /** El mayor número que cabe en tarjetas.numero (integer), como en el alta. */
-    private const NUMERO_TARJETA_MAXIMO = 2_147_483_647;
-
-    public function authorize(): bool
+    protected function exigeDatosCompletos(): bool
     {
-        return true;
-    }
-
-    /**
-     * @return array<string, list<string|ValidationRule>>
-     */
-    public function rules(): array
-    {
-        return [
-            'integrantes' => ['required', 'array', 'list', new ListaEnJson($this->getContent(), 'Los integrantes deben ser una lista.'), 'size:2'],
-            'integrantes.*' => ['required', 'array'],
-            // Número entero (no texto) entre 0 y 120, como lo exige la base.
-            'integrantes.*.edad' => ['required', 'integer:strict', 'between:0,120'],
-            'numero_tarjeta' => ['nullable', 'integer:strict', 'min:1', 'max:'.self::NUMERO_TARJETA_MAXIMO],
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'integrantes.required' => 'Faltan los integrantes de la pareja.',
-            'integrantes.array' => 'Los integrantes deben ser una lista.',
-            'integrantes.list' => 'Los integrantes deben ser una lista.',
-            'integrantes.size' => 'La pareja debe tener exactamente 2 integrantes.',
-            'integrantes.*.required' => 'Faltan los datos del integrante.',
-            'integrantes.*.array' => 'Los datos del integrante deben ser un objeto.',
-            'integrantes.*.edad.required' => 'Falta la edad del integrante.',
-            'integrantes.*.edad.integer' => 'La edad debe ser un número entero de años.',
-            'integrantes.*.edad.between' => 'La edad debe estar entre 0 y 120 años.',
-            'numero_tarjeta.integer' => 'El número de tarjeta debe ser un número entero.',
-            'numero_tarjeta.min' => 'El número de tarjeta debe ser mayor que 0.',
-            'numero_tarjeta.max' => 'El número de tarjeta no existe en el concurso.',
-        ];
+        return false;
     }
 
     /**
@@ -75,9 +35,44 @@ final class PrevisualizarParejaRequest extends FormRequest
      */
     public function edades(): array
     {
-        /** @var array{0: array{edad: int}, 1: array{edad: int}} $integrantes */
+        [$integrante1, $integrante2] = $this->integrantes();
+
+        return [$integrante1['edad'], $integrante2['edad']];
+    }
+
+    /**
+     * Los nombres completos de los dos integrantes, o nulo si a alguno le falta el nombre o el apellido
+     * paterno (todavía no se pueden comparar).
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function nombresCompletos(): ?array
+    {
+        $nombres = [];
+
+        foreach ($this->integrantes() as $integrante) {
+            if (! isset($integrante['nombres'], $integrante['apellido_paterno'])) {
+                return null;
+            }
+
+            $nombres[] = TextoDeCaptura::nombreCompleto(
+                $integrante['nombres'],
+                $integrante['apellido_paterno'],
+                $integrante['apellido_materno'] ?? null,
+            );
+        }
+
+        return [$nombres[0], $nombres[1]];
+    }
+
+    /**
+     * @return array{0: array{edad: int, nombres?: string|null, apellido_paterno?: string|null, apellido_materno?: string|null}, 1: array{edad: int, nombres?: string|null, apellido_paterno?: string|null, apellido_materno?: string|null}}
+     */
+    private function integrantes(): array
+    {
+        /** @var array{0: array{edad: int, nombres?: string|null, apellido_paterno?: string|null, apellido_materno?: string|null}, 1: array{edad: int, nombres?: string|null, apellido_paterno?: string|null, apellido_materno?: string|null}} $integrantes */
         $integrantes = $this->validated('integrantes');
 
-        return [$integrantes[0]['edad'], $integrantes[1]['edad']];
+        return $integrantes;
     }
 }

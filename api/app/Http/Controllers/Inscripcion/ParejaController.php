@@ -34,7 +34,8 @@ final class ParejaController extends Controller
             .'(RF-INS-06), con el promedio y la diferencia de edad. Avisos (no bloquean): categoria_del_mayor, '
             .'diferencia_edad, categoria_distinta_a_mesa y, si viene numero_tarjeta y la tarjeta existe pero no es '
             .'del rango de su mesa, tarjeta_fuera_de_rango. Un integrante menor que la edad mínima (6) da 422 '
-            .'edad_fuera_de_rango. Recibe la misma forma que el alta; la tarjeta se valida en el alta.',
+            .'edad_fuera_de_rango. Recibe la misma forma que el alta (esquema AltaPareja), con la misma normalización y las '
+            .'mismas reglas, pero solo la edad de cada integrante es obligatoria: lo demás se valida si viene.',
         summary: 'Previsualizar la categoría de una pareja',
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
@@ -45,6 +46,9 @@ final class ParejaController extends Controller
                     description: 'Lista JSON ([...]) de exactamente 2 integrantes; un objeto como {"0": ..., "1": ...} da 422 validacion.',
                     type: 'array',
                     items: new OA\Items(required: ['edad'], properties: [
+                        new OA\Property(property: 'nombres', type: 'string', maxLength: 100, nullable: true, example: 'Ana Sofía'),
+                        new OA\Property(property: 'apellido_paterno', type: 'string', maxLength: 100, nullable: true, example: 'Hernández'),
+                        new OA\Property(property: 'apellido_materno', type: 'string', maxLength: 100, nullable: true, example: 'Ruiz'),
                         new OA\Property(property: 'edad', description: 'Años cumplidos al día del concurso (entero, 0 a 120).', type: 'integer', maximum: 120, minimum: 0, example: 16),
                     ], type: 'object'),
                     maxItems: 2,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Inscripcion\TextoDeCaptura;
 use Database\Factories\IntegranteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -39,6 +40,14 @@ class Integrante extends Model
             'doc_hoja_preregistro' => 'boolean',
             'firma_tutor' => 'boolean',
         ];
+    }
+
+    /**
+     * Nombres, apellido paterno y apellido materno (si tiene), como un solo texto.
+     */
+    public function nombreCompleto(): string
+    {
+        return TextoDeCaptura::nombreCompleto($this->nombres, $this->apellido_paterno, $this->apellido_materno);
     }
 
     /**

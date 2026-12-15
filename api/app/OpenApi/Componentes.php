@@ -151,10 +151,10 @@ use OpenApi\Attributes as OA;
         ),
         new OA\Schema(
             schema: 'AltaPareja',
-            description: 'Datos del alta (docs/API.md §4). La mesa y el capturador salen del token; la categoría la calcula el sistema.',
+            description: 'Datos del alta (docs/API.md §4). La mesa y el capturador salen del token; la categoría la calcula el sistema. Nombres, apellidos, municipio y grupo se normalizan (Unicode NFC, un solo espacio entre palabras) y deben tener al menos una letra.',
             required: ['estilo', 'integrantes', 'municipio', 'numero_tarjeta'],
             properties: [
-                new OA\Property(property: 'estilo', description: 'Clave del estilo en el catálogo del concurso. En 2027: tamaulipeco, veracruzano, queretano, hidalguense, potosino, poblano.', type: 'string', example: 'hidalguense'),
+                new OA\Property(property: 'estilo', description: 'Clave del estilo en el catálogo del concurso, sin distinguir mayúsculas. En 2027: tamaulipeco, veracruzano, queretano, hidalguense, potosino, poblano.', type: 'string', example: 'hidalguense'),
                 new OA\Property(
                     property: 'integrantes',
                     description: 'Lista JSON ([...]) de exactamente 2; un objeto como {"0": ..., "1": ...} da 422 validacion.',
@@ -183,11 +183,11 @@ use OpenApi\Attributes as OA;
                 ),
                 new OA\Property(property: 'municipio', type: 'string', maxLength: 150, example: 'Huejutla de Reyes'),
                 new OA\Property(property: 'grupo', type: 'string', maxLength: 150, nullable: true, example: 'Grupo Xochitl'),
-                new OA\Property(property: 'telefono', description: 'Números, espacios, +, guiones y paréntesis.', type: 'string', maxLength: 20, nullable: true, example: '771 123 4567'),
-                new OA\Property(property: 'observaciones', description: 'Admite saltos de línea y tabuladores; ningún otro carácter de control ni invisible.', type: 'string', maxLength: 1000, nullable: true),
+                new OA\Property(property: 'telefono', description: 'Números, espacios, +, guiones y paréntesis, con al menos 7 dígitos. Se guarda con el formato en que llega.', type: 'string', maxLength: 20, nullable: true, example: '771 123 4567'),
+                new OA\Property(property: 'observaciones', description: 'Admite saltos de línea (\\r\\n y \\r se guardan como \\n) y tabuladores; ningún otro carácter de control ni invisible.', type: 'string', maxLength: 1000, nullable: true),
                 new OA\Property(property: 'numero_tarjeta', description: 'Número de la tarjeta preimpresa que tomó el capturador. Cualquier número libre, salvo los de la reserva central; si no es del rango de su mesa, avisa tarjeta_fuera_de_rango.', type: 'integer', example: 251),
                 new OA\Property(property: 'categoria_manual', description: 'Clave de la categoría si el capturador la cambia (RF-INS-08). Solo igual o superior a la calculada; una menor da 422 categoria_menor_a_la_calculada (bajarla lo decide el encargado del evento). La misma calculada no cuenta como cambio: categoria_origen queda en sistema y no se guarda categoria_observacion.', type: 'string', nullable: true, example: null),
-                new OA\Property(property: 'categoria_observacion', description: 'Obligatoria si viene categoria_manual.', type: 'string', nullable: true, example: null),
+                new OA\Property(property: 'categoria_observacion', description: 'Obligatoria si viene categoria_manual, aunque sea la calculada; sin categoria_manual da 422 validacion.', type: 'string', nullable: true, example: null),
             ],
             example: [
                 'estilo' => 'hidalguense',
