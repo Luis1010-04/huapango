@@ -217,3 +217,10 @@ En el perfil `dev`, `vendor/` vive en el volumen nombrado `api-vendor`, montado 
   Sin copia: abre el proyecto dentro del contenedor (VS Code Dev Containers) o trabaja dentro de WSL (§1).
 - **Imagen.** La imagen `dev` crea `/var/www/html/vendor` con dueño `app` para que el volumen nazca escribible. Si al actualizar aparece `el volumen api-vendor no es escribible`, reconstruye la imagen: `make build && make up`.
 - **Perfil `evento`.** No cambia: `vendor/` va dentro de la imagen `prod` y no hay montaje de código.
+
+### OPcache y caché de rutas en `dev`
+`api/docker/php/conf.d/zz-dev.ini` (dentro de la imagen `dev`; tras cambiarlo, `make build && make up`):
+- `opcache.revalidate_freq = 2`: OPcache revisa si un archivo cambió cada 2 s, no en cada petición (antes, `0`: un `stat()` al montaje por cada uno de los ~600 archivos, en cada petición). **Un cambio en el código se ve en el API como mucho unos 3 s después** (medido editando desde Windows); si una prueba manual muestra el código anterior, repite la petición.
+- `opcache.interned_strings_buffer = 16`, `opcache.max_accelerated_files = 20000` (en `vendor/` hay unos 10 000 archivos PHP), JIT apagado (`opcache.jit = disable`, `jit_buffer_size = 0`).
+- `realpath_cache_size = 4096K` y `realpath_cache_ttl = 600`: cada proceso de PHP-FPM recuerda 10 minutos las rutas ya resueltas (antes, 2).
+- Las pruebas y Artisan corren en el CLI, sin OPcache (`opcache.enable_cli = 0`), así que siempre ven el código actual.

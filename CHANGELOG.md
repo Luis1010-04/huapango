@@ -162,6 +162,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   con Docker Desktop, `GET /auth/me` bajó de 2,7 s a 0,25 s (mediana) y el login, de 11 s a 0,75 s. `make up`
   instala `vendor/` si falta o si cambió `composer.lock`, y hay un objetivo nuevo, `make vendor`. Al actualizar:
   `make build && make up`. El IDE ya no ve `api/vendor`: ver `docs/ENTORNO.md` §10.
+- Perfil `dev`: OPcache revisa los archivos cada 2 s (`revalidate_freq = 2`, antes en cada petición), con más
+  memoria para cadenas y archivos, JIT apagado y caché de rutas de 10 minutos (`zz-dev.ini`). `GET /auth/me`
+  bajó de 254 a 107 ms (mediana) y el login, de 0,75 a 0,37 s. Un cambio en el código se ve en el API como
+  mucho unos 3 s después. Al actualizar: `make build && make up`.
 
 ### Fixed
 
