@@ -1,7 +1,7 @@
 # API — Ciclo 1 (acceso y registro de parejas)
 
 Versión 0.4 · 15-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.7 (§5.3, §7) y [`DATABASE.md`](DATABASE.md).
-Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` (y los esquemas compartidos en `Componentes.php`) y se genera con `make docs`. Implementado: acceso (§3, "Acceso") y autorización (§6); el resto es contrato de diseño.
+Base: `/api/v1`. Documentación interactiva: `/api/documentation` (Swagger UI, generado con l5-swagger) **solo en el perfil `dev`**; en `evento` no existe (`L5_SWAGGER_ENABLED=false`: `/api/documentation` y `/docs` dan 404). La especificación base está en `api/app/OpenApi/ApiSpec.php` (y los esquemas compartidos en `Componentes.php`) y se genera con `make docs`. Implementado: acceso (§3, "Acceso"), autorización (§6) y, de las parejas, el alta (§4), la previsualización (§4.1), el detalle (§4.3) y el listado (§4.4); el resto es contrato de diseño.
 
 ## 1. Convenciones
 - JSON en UTF-8. Campos en español `snake_case`. Fechas ISO 8601 en UTC.
