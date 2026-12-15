@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Table('integrantes')]
 #[Fillable([
     'concurso_id', 'pareja_id', 'posicion', 'nombres', 'apellido_paterno', 'apellido_materno', 'edad', 'categoria_edad_id',
-    'doc_acta', 'doc_curp', 'doc_ine', 'doc_foto', 'doc_hoja_preregistro', 'firma_tutor',
+    'doc_acta', 'doc_curp', 'doc_ine', 'doc_foto', 'firma_tutor',
 ])]
 class Integrante extends Model
 {
@@ -37,7 +37,6 @@ class Integrante extends Model
             'doc_curp' => 'boolean',
             'doc_ine' => 'boolean',
             'doc_foto' => 'boolean',
-            'doc_hoja_preregistro' => 'boolean',
             'firma_tutor' => 'boolean',
         ];
     }

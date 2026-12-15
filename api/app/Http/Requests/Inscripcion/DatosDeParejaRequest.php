@@ -29,7 +29,7 @@ abstract class DatosDeParejaRequest extends FormRequest
 
     private const DIGITOS_MINIMOS_DEL_TELEFONO = 7;
 
-    private const DOCUMENTOS = ['acta', 'curp', 'ine', 'foto', 'hoja_preregistro'];
+    private const DOCUMENTOS = ['acta', 'curp', 'ine', 'foto'];
 
     /** Textos de una línea que se normalizan con TextoDeCaptura::deUnaLinea(). */
     private const TEXTOS_DE_LA_PAREJA = ['municipio', 'grupo'];

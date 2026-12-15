@@ -4,6 +4,7 @@ use App\Models\Categoria;
 use App\Models\Concurso;
 use App\Models\Integrante;
 use App\Models\Pareja;
+use Illuminate\Support\Facades\Schema;
 
 /*
  * Edad entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías) y posiciones 1 y 2.
@@ -78,6 +79,21 @@ it('rechaza nombres o apellido paterno en blanco', function (string $campo, stri
     'apellido paterno con espacios' => ['apellido_paterno', '   '],
     'apellido paterno con NBSP' => ['apellido_paterno', "\u{00A0}"],
 ]);
+
+it('ya no tiene la marca de la hoja de pre-registro, y la migración que la quita se puede revertir', function () {
+    $integrante = Integrante::factory()->create();
+    $migracion = require database_path('migrations/2026_12_15_100000_eliminar_hoja_de_preregistro_de_integrantes.php');
+
+    expect(Schema::hasColumn('integrantes', 'doc_hoja_preregistro'))->toBeFalse();
+
+    $migracion->down();
+
+    expect($integrante->fresh()?->getAttribute('doc_hoja_preregistro'))->toBeFalse();
+
+    $migracion->up();
+
+    expect(Schema::hasColumn('integrantes', 'doc_hoja_preregistro'))->toBeFalse();
+});
 
 it('acepta un integrante sin apellido materno', function () {
     $integrante = Integrante::factory()->create(['apellido_materno' => null]);

@@ -91,7 +91,6 @@ final class RegistrarParejaRequest extends DatosDeParejaRequest
             docCurp: $documentos['curp'] ?? false,
             docIne: $documentos['ine'] ?? false,
             docFoto: $documentos['foto'] ?? false,
-            docHojaPreregistro: $documentos['hoja_preregistro'] ?? false,
             firmaTutor: ($datos['firma_tutor'] ?? false) === true,
         );
     }

@@ -36,7 +36,7 @@ it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y
         ->assertJsonPath('data.numero_tarjeta', 251)
         ->assertJsonPath('data.mesa', 'Mesa Juvenil')
         ->assertJsonPath('data.integrantes.0.nombres', 'Ana Sofía')
-        ->assertJsonPath('data.integrantes.0.documentos', ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true, 'hoja_preregistro' => false])
+        ->assertJsonPath('data.integrantes.0.documentos', ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true])
         ->assertJsonPath('data.integrantes.1.apellido_materno', null)
         ->assertJsonPath('avisos', []);
 
@@ -56,6 +56,16 @@ it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y
             'categoria_calculada' => 'juvenil', 'categoria_origen' => 'sistema', 'estado_inscripcion' => 'registrada',
             'origen' => 'api',
         ]);
+});
+
+it('ignora la marca hoja_preregistro, que ya no es un documento (RF-INS-10)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $integrante = integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15);
+    $integrante['documentos']['hoja_preregistro'] = true;
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [$integrante, integranteDeAlta('Luis', 'Martínez', null, 16)]]));
+
+    $response->assertCreated()->assertJsonMissingPath('data.integrantes.0.documentos.hoja_preregistro');
 });
 
 it('consulta la mesa, el concurso y las categorías una sola vez por alta', function () {

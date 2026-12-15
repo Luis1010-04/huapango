@@ -175,6 +175,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `categoria_observacion` sin `categoria_manual` responde `422 validacion`; antes se ignoraba en silencio.
 - El mensaje del aviso `nombre_duplicado` dice a qué integrante se refiere ("El integrante 2 (…) ya está inscrito…");
   antes, si los dos se llamaban igual, salían dos avisos idénticos.
+- La hoja de pre-registro deja de ser un documento de la inscripción (SRS v1.7, RF-INS-10): `documentos` ya no trae `hoja_preregistro` ni la acepta (se ignora si se envía), y una migración con reversa elimina `integrantes.doc_hoja_preregistro`. Las llaves `acta`, `curp`, `ine` y `foto` no cambian. Las bases de desarrollo que ya existen la aplican con `make migrate`.
 
 ### Fixed
 

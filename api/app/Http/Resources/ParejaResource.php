@@ -52,7 +52,6 @@ final class ParejaResource extends JsonResource
                     'curp' => $integrante->doc_curp,
                     'ine' => $integrante->doc_ine,
                     'foto' => $integrante->doc_foto,
-                    'hoja_preregistro' => $integrante->doc_hoja_preregistro,
                 ],
                 'firma_tutor' => $integrante->firma_tutor,
             ])->all(),

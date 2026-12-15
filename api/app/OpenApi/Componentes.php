@@ -166,13 +166,12 @@ use OpenApi\Attributes as OA;
                         new OA\Property(property: 'edad', description: 'Años cumplidos al día del concurso (entero, 0 a 120; mínimo 6 para inscribirse).', type: 'integer', example: 16),
                         new OA\Property(
                             property: 'documentos',
-                            description: 'Marcas de recibido (no se guardan copias). Omitidas valen false. Infantil y Juvenil: acta, CURP, foto y hoja de pre-registro; Adulto: INE, foto y hoja de pre-registro.',
+                            description: 'Marcas de recibido (no se guardan copias). Omitidas valen false. Infantil y Juvenil: acta, CURP y foto; Adulto: INE y foto.',
                             properties: [
                                 new OA\Property(property: 'acta', type: 'boolean', example: true),
                                 new OA\Property(property: 'curp', type: 'boolean', example: true),
                                 new OA\Property(property: 'ine', type: 'boolean', example: false),
                                 new OA\Property(property: 'foto', type: 'boolean', example: true),
-                                new OA\Property(property: 'hoja_preregistro', type: 'boolean', example: false),
                             ],
                             type: 'object',
                         ),
@@ -192,8 +191,8 @@ use OpenApi\Attributes as OA;
             example: [
                 'estilo' => 'hidalguense',
                 'integrantes' => [
-                    ['nombres' => 'Ana Sofía', 'apellido_paterno' => 'Hernández', 'apellido_materno' => 'Ruiz', 'edad' => 15, 'documentos' => ['acta' => true, 'curp' => true, 'foto' => true, 'hoja_preregistro' => false], 'firma_tutor' => true],
-                    ['nombres' => 'Luis', 'apellido_paterno' => 'Martínez', 'apellido_materno' => null, 'edad' => 16, 'documentos' => ['acta' => true, 'curp' => true, 'foto' => true, 'hoja_preregistro' => false], 'firma_tutor' => true],
+                    ['nombres' => 'Ana Sofía', 'apellido_paterno' => 'Hernández', 'apellido_materno' => 'Ruiz', 'edad' => 15, 'documentos' => ['acta' => true, 'curp' => true, 'foto' => true], 'firma_tutor' => true],
+                    ['nombres' => 'Luis', 'apellido_paterno' => 'Martínez', 'apellido_materno' => null, 'edad' => 16, 'documentos' => ['acta' => true, 'curp' => true, 'foto' => true], 'firma_tutor' => true],
                 ],
                 'municipio' => 'Huejutla de Reyes',
                 'grupo' => null,
@@ -231,7 +230,7 @@ use OpenApi\Attributes as OA;
                         new OA\Property(property: 'apellido_materno', type: 'string', nullable: true, example: 'Ruiz'),
                         new OA\Property(property: 'edad', type: 'integer', example: 15),
                         new OA\Property(property: 'categoria', ref: '#/components/schemas/CategoriaResumen', description: 'La de su propia edad.'),
-                        new OA\Property(property: 'documentos', type: 'object', example: ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true, 'hoja_preregistro' => false]),
+                        new OA\Property(property: 'documentos', type: 'object', example: ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true]),
                         new OA\Property(property: 'firma_tutor', type: 'boolean', example: true),
                     ], type: 'object'),
                 ),

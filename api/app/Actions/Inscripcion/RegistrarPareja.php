@@ -167,7 +167,6 @@ final class RegistrarPareja
                 'doc_curp' => $integrante->docCurp,
                 'doc_ine' => $integrante->docIne,
                 'doc_foto' => $integrante->docFoto,
-                'doc_hoja_preregistro' => $integrante->docHojaPreregistro,
                 'firma_tutor' => $integrante->firmaTutor,
             ]);
         }
@@ -327,7 +326,7 @@ final class RegistrarPareja
             'integrantes' => $pareja->integrantes->sortBy('posicion')->map(static fn (Integrante $integrante): array => [
                 $integrante->nombres, $integrante->apellido_paterno, $integrante->apellido_materno, $integrante->edad,
                 $integrante->doc_acta, $integrante->doc_curp, $integrante->doc_ine, $integrante->doc_foto,
-                $integrante->doc_hoja_preregistro, $integrante->firma_tutor,
+                $integrante->firma_tutor,
             ])->values()->all(),
         ];
     }
@@ -354,7 +353,7 @@ final class RegistrarPareja
             'integrantes' => array_map(static fn (DatosIntegrante $integrante): array => [
                 $integrante->nombres, $integrante->apellidoPaterno, $integrante->apellidoMaterno, $integrante->edad,
                 $integrante->docActa, $integrante->docCurp, $integrante->docIne, $integrante->docFoto,
-                $integrante->docHojaPreregistro, $integrante->firmaTutor,
+                $integrante->firmaTutor,
             ], $datos->integrantes),
         ];
     }

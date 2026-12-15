@@ -13,7 +13,7 @@ Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seed
 - Texto normalizado (`*_norm`): minúsculas, sin acentos, cada racha de blancos (espacio, tabulador, salto de línea, NBSP) convertida en un espacio y sin blancos en los extremos. Son **columnas generadas** por la base con `normalizar_texto()` (§2). Sirven para duplicados, sugerencias y repartir bloques.
 - Las restricciones tienen nombre explícito (`users_capturador_mesa_check`, `parejas_tarjeta_activa_unique`…) para que los errores digan qué regla se violó. Los triggers que hacen de restricción empiezan su mensaje con su nombre (`mesas_fuera_de_reserva: …`).
 - "No vacío" en un `CHECK` se escribe `x ~ '\S'` (al menos un carácter que no sea blanco): `btrim(x) <> ''` solo quita el espacio y dejaría pasar un tabulador o un NBSP.
-- **Cambios de esquema:** mientras no haya nada desplegado, se edita la migración original (y se recrea la base con `make fresh`); cuando exista una base real, solo migraciones nuevas. Por eso la migración de `users` se editó y se renombró para correr después de `mesas` (llave `users.mesa_id`).
+- **Cambios de esquema:** mientras no haya nada desplegado, se edita la migración original (y se recrea la base con `make fresh`); cuando exista una base real, solo migraciones nuevas. Por eso la migración de `users` se editó y se renombró para correr después de `mesas` (llave `users.mesa_id`). Única excepción hasta hoy: la marca de la hoja de pre-registro (SRS v1.7) se quitó con una migración propia, con su reversa, para que las bases de desarrollo con parejas no tengan que recrearse (`make migrate`).
 
 ## 2. Extensiones y funciones
 - `unaccent` (normalizar), `pg_trgm` (sugerencias y duplicados) y `btree_gist` (evitar rangos traslapados). Se activan en la primera migración; vienen en la imagen oficial.
@@ -108,7 +108,7 @@ Restricciones adicionales: una `preregistrada` no tiene tarjeta (no consume núm
 **Corrección del número de tarjeta:** es un `UPDATE` de `tarjeta_id` (el número anterior queda libre). La acción que la haga escribe en la bitácora el valor anterior y el nuevo, con motivo. No hay tabla de anuladas.
 
 ### integrantes
-`id`, `concurso_id`, `pareja_id`, `posicion` (1 o 2), **`nombres`, `apellido_paterno`, `apellido_materno`** (nulo), `nombre_norm` (generada con los tres campos), `edad`, `categoria_edad_id` (por la edad propia), y marcas: `doc_acta`, `doc_curp`, `doc_ine`, `doc_foto`, `doc_hoja_preregistro`, `firma_tutor`. Único `(pareja_id, posicion)`. `edad` entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías). `nombres` y `apellido_paterno` no vacíos (`~ '\S'`).
+`id`, `concurso_id`, `pareja_id`, `posicion` (1 o 2), **`nombres`, `apellido_paterno`, `apellido_materno`** (nulo), `nombre_norm` (generada con los tres campos), `edad`, `categoria_edad_id` (por la edad propia), y marcas: `doc_acta`, `doc_curp`, `doc_ine`, `doc_foto`, `firma_tutor`. Único `(pareja_id, posicion)`. `edad` entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías). `nombres` y `apellido_paterno` no vacíos (`~ '\S'`).
 La pareja y la categoría por edad son del mismo concurso que el integrante: llaves compuestas `(concurso_id, pareja_id) → parejas (concurso_id, id)` y `(concurso_id, categoria_edad_id) → categorias (concurso_id, id)`.
 
 ### contadores
@@ -141,8 +141,8 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 `registrada` → `documentos_verificados` → `hoja_impresa` → `confirmada` → `pagada` (la caja, ciclo 2). Existe también `preregistrada` (importación, ciclo 2).
 - Solo se edita datos en `registrada` y `documentos_verificados`.
 - `documentos_verificados` exige que **cada integrante** tenga sus documentos:
-  - menor de 18: acta, CURP, foto, hoja de pre-registro (si hubo pre-registro) y **firma de tutor**;
-  - 18 o más: INE, foto y hoja de pre-registro (si hubo pre-registro).
+  - menor de 18 (Infantil y Juvenil): acta, CURP, foto y **firma de tutor**;
+  - 18 o más (Adulto): INE y foto.
 - Todo cambio de estado escribe en la bitácora.
 
 ## 6. Índices

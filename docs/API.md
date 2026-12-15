@@ -98,7 +98,7 @@ Fuera del ciclo: inactivar o reactivar parejas, importar el pre-registro, caja, 
 ## 4. Alta de pareja (`POST /parejas`, implementada)
 Campos:
 - `estilo` (clave del catálogo).
-- `integrantes` (exactamente 2): `nombres`, `apellido_paterno`, `apellido_materno` (opcional), `edad`, `documentos` (`acta`, `curp`, `ine`, `foto`, `hoja_preregistro`, todos booleanos), `firma_tutor` (booleano).
+- `integrantes` (exactamente 2): `nombres`, `apellido_paterno`, `apellido_materno` (opcional), `edad`, `documentos` (`acta`, `curp`, `ine`, `foto`, todos booleanos; Infantil y Juvenil requieren acta, CURP y foto, y Adulto, INE y foto, RF-INS-10), `firma_tutor` (booleano).
 - `municipio`, `grupo` (opcional), `telefono` (opcional), `observaciones` (opcional).
 - `numero_tarjeta`.
 - `categoria_manual` (opcional, clave; igual o superior a la calculada) y `categoria_observacion` (**obligatoria** si hay `categoria_manual`, aunque sea igual a la calculada; sin `categoria_manual` da `422 validacion` en `errores.categoria_observacion`).

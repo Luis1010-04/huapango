@@ -37,7 +37,7 @@ $capturador = User::query()->findOrFail((int) $capturadorId);
 $registrar = $app->make(RegistrarPareja::class);
 $pid = getmypid();
 $integrante = static fn (string $nombres, int $edad): DatosIntegrante => new DatosIntegrante(
-    $nombres, 'Concurrencia', null, $edad, true, true, false, true, false, true,
+    $nombres, 'Concurrencia', null, $edad, true, true, false, true, true,
 );
 $datos = new DatosAltaPareja(
     estilo: 'huasteco',
