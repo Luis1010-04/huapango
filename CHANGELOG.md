@@ -112,6 +112,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   y tampoco cambia el aviso `tarjeta_fuera_de_rango`.
 - Prueba de que `API.md` y `DATABASE.md` citan la versión vigente del SRS y de que la especificación OpenAPI lleva la
   versión de `API.md`.
+- Aviso `integrantes_repetidos` en el alta y en la previsualización: los dos integrantes de la pareja tienen el mismo
+  nombre completo, sin distinguir acentos ni mayúsculas (RF-INS-12).
+- La previsualización avisa `tarjeta_de_reserva` si el número cae en la reserva central del concurso; el alta lo sigue
+  rechazando con `422` y el mismo código.
 
 ### Changed
 
@@ -169,6 +173,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   palabras, y deben tener al menos una letra; `telefono` exige al menos 7 dígitos; `estilo` no distingue mayúsculas.
   La previsualización valida ahora todos los campos del alta que vengan; solo la edad es obligatoria.
 - `categoria_observacion` sin `categoria_manual` responde `422 validacion`; antes se ignoraba en silencio.
+- El mensaje del aviso `nombre_duplicado` dice a qué integrante se refiere ("El integrante 2 (…) ya está inscrito…");
+  antes, si los dos se llamaban igual, salían dos avisos idénticos.
 
 ### Fixed
 

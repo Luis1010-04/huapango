@@ -251,8 +251,9 @@ final class RegistrarPareja
 
     /**
      * Avisos de la pareja ya guardada: los de la categoría, la tarjeta que no es del rango de la mesa
-     * del capturador y los integrantes que se llaman igual que otro de una pareja activa del concurso
-     * (cualquier mesa). categoria_distinta_a_mesa compara la mesa con la categoría registrada (la que
+     * del capturador, los dos integrantes que se llaman igual entre sí y cada integrante que se llama
+     * igual que otro de una pareja activa del concurso (cualquier mesa), uno por integrante y con su
+     * posición. categoria_distinta_a_mesa compara la mesa con la categoría registrada (la que
      * eligió el capturador, si la cambió), no con la calculada (RF-INS-07).
      *
      * @return list<Aviso>
@@ -277,6 +278,12 @@ final class RegistrarPareja
             $avisos[] = $avisoDeTarjeta;
         }
 
+        $nombres = $pareja->integrantes->map(static fn (Integrante $integrante): string => $integrante->nombreCompleto())->all();
+        $avisoDeRepetidos = count($nombres) === 2 ? $this->previsualizarPareja->avisoDeIntegrantesRepetidos(...$nombres) : null;
+        if ($avisoDeRepetidos !== null) {
+            $avisos[] = $avisoDeRepetidos;
+        }
+
         foreach ($pareja->integrantes as $integrante) {
             $duplicado = Integrante::query()
                 ->where('concurso_id', $pareja->concurso_id)
@@ -288,7 +295,7 @@ final class RegistrarPareja
             if ($duplicado) {
                 $avisos[] = new Aviso(
                     AvisoInscripcion::NombreDuplicado,
-                    "{$integrante->nombreCompleto()} ya está inscrito en otra pareja; revisa que no sea la misma persona.",
+                    "El integrante {$integrante->posicion} ({$integrante->nombreCompleto()}) ya está inscrito en otra pareja; revisa que no sea la misma persona.",
                 );
             }
         }

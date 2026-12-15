@@ -424,8 +424,30 @@ it('avisa si un integrante se llama igual que otro inscrito, sin importar acento
 
     $response->assertCreated()->assertJsonPath('avisos', [[
         'codigo' => 'nombre_duplicado',
-        'mensaje' => 'JOSE PEREZ LOPEZ ya está inscrito en otra pareja; revisa que no sea la misma persona.',
+        'mensaje' => 'El integrante 1 (JOSE PEREZ LOPEZ) ya está inscrito en otra pareja; revisa que no sea la misma persona.',
     ]]);
+});
+
+it('avisa nombre_duplicado una vez por integrante y dice cuál, aunque los dos se llamen igual', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Ana', 'Cruz', null, 15),
+        integranteDeAlta('Luis', 'Martínez', null, 16),
+    ]]))->assertCreated();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'numero_tarjeta' => 252,
+        'integrantes' => [
+            integranteDeAlta('Ana', 'Cruz', null, 15),
+            integranteDeAlta('Ana', 'Cruz', null, 16),
+        ],
+    ]));
+
+    $response->assertCreated()->assertJsonPath('avisos', [
+        ['codigo' => 'integrantes_repetidos', 'mensaje' => 'Los dos integrantes se llaman igual (Ana Cruz); revisa que no sea la misma persona.'],
+        ['codigo' => 'nombre_duplicado', 'mensaje' => 'El integrante 1 (Ana Cruz) ya está inscrito en otra pareja; revisa que no sea la misma persona.'],
+        ['codigo' => 'nombre_duplicado', 'mensaje' => 'El integrante 2 (Ana Cruz) ya está inscrito en otra pareja; revisa que no sea la misma persona.'],
+    ]);
 });
 
 it('devuelve la misma pareja con 200 si se repite la Idempotency-Key con los mismos datos', function () {

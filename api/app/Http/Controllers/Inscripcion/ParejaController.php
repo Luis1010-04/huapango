@@ -32,8 +32,9 @@ final class ParejaController extends Controller
         description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). **No guarda nada.** '
             .'Calcula la categoría de la pareja con las categorías del concurso de su mesa: la del integrante mayor '
             .'(RF-INS-06), con el promedio y la diferencia de edad. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa y, si viene numero_tarjeta y la tarjeta existe pero no es '
-            .'del rango de su mesa, tarjeta_fuera_de_rango. Un integrante menor que la edad mínima (6) da 422 '
+            .'diferencia_edad, categoria_distinta_a_mesa; si viene numero_tarjeta y la tarjeta existe, tarjeta_de_reserva '
+            .'(es de la reserva central: el alta la rechazará) o tarjeta_fuera_de_rango (no es del rango de su mesa); y si '
+            .'vienen los dos nombres, integrantes_repetidos (se llaman igual). Un integrante menor que la edad mínima (6) da 422 '
             .'edad_fuera_de_rango. Recibe la misma forma que el alta (esquema AltaPareja), con la misma normalización y las '
             .'mismas reglas, pero solo la edad de cada integrante es obligatoria: lo demás se valida si viene.',
         summary: 'Previsualizar la categoría de una pareja',
@@ -56,7 +57,7 @@ final class ParejaController extends Controller
                 ),
                 new OA\Property(
                     property: 'numero_tarjeta',
-                    description: 'Opcional. Solo para avisar tarjeta_fuera_de_rango si la tarjeta no es del rango de su mesa; no se valida aquí.',
+                    description: 'Opcional. Solo para avisar tarjeta_de_reserva o tarjeta_fuera_de_rango; que exista y esté libre lo valida el alta.',
                     type: 'integer',
                     nullable: true,
                     example: 10,
@@ -99,6 +100,7 @@ final class ParejaController extends Controller
             $edad1,
             $edad2,
             $request->numeroTarjeta(),
+            $request->nombresCompletos(),
         ));
     }
 
@@ -109,7 +111,7 @@ final class ParejaController extends Controller
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
             .'exige categoria_observacion y solo puede subirla: una menor da 422 categoria_menor_a_la_calculada), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa (la categoría registrada, también la manual, no es la de su mesa), tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
+            .'diferencia_edad, categoria_distinta_a_mesa (la categoría registrada, también la manual, no es la de su mesa), tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa), integrantes_repetidos (los dos se llaman igual) y nombre_duplicado (uno por integrante; el mensaje dice cuál). Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409. Los textos no admiten caracteres Unicode de control ni de formato '
             .'(Cc y Cf, como el byte nulo, U+001C o U+200B): 422 validacion; observaciones admite salto de línea y tabulador.',
         summary: 'Registrar una pareja',

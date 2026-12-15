@@ -100,13 +100,13 @@ use OpenApi\Attributes as OA;
         ),
         new OA\Schema(
             schema: 'Aviso',
-            description: 'Aviso de la inscripción: no bloquea.',
+            description: 'Aviso de la inscripción: no bloquea. tarjeta_de_reserva solo sale en la previsualización: el alta responde 422 con ese mismo código.',
             required: ['codigo', 'mensaje'],
             properties: [
                 new OA\Property(
                     property: 'codigo',
                     type: 'string',
-                    enum: ['categoria_del_mayor', 'diferencia_edad', 'categoria_distinta_a_mesa', 'nombre_duplicado', 'tarjeta_fuera_de_rango'],
+                    enum: ['categoria_del_mayor', 'diferencia_edad', 'categoria_distinta_a_mesa', 'nombre_duplicado', 'tarjeta_fuera_de_rango', 'tarjeta_de_reserva', 'integrantes_repetidos'],
                     example: 'categoria_distinta_a_mesa',
                 ),
                 new OA\Property(property: 'mensaje', type: 'string', example: 'Esta pareja corresponde a Adulto, llévala a la mesa Adulto.'),

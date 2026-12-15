@@ -7,8 +7,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /*
- * Normalización y reglas de los datos de una pareja (docs/API.md §4): las comparten POST /parejas y
- * POST /parejas/previsualizacion (DatosDeParejaRequest), así que cada regla se prueba en los dos.
+ * Normalización, reglas y avisos de los datos de una pareja (docs/API.md §4) que comparten POST /parejas
+ * y POST /parejas/previsualizacion: cada uno se prueba en los dos.
  */
 
 dataset('capturas', [
@@ -125,6 +125,39 @@ it('toma como la misma petición una Idempotency-Key repetida con el mismo conte
 
     $repetida->assertOk()->assertJsonPath('data.folio', $primera->json('data.folio'));
     expect(Pareja::query()->count())->toBe(1);
+});
+
+it('avisa integrantes_repetidos si los dos se llaman igual, sin importar acentos, mayúsculas ni espacios', function (string $ruta, array $primero, array $segundo, array $avisos) {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = capturar($ruta, $capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta(...$primero, edad: 15),
+        integranteDeAlta(...$segundo, edad: 16),
+    ]]));
+
+    $response->assertSuccessful();
+    expect($response->json('avisos') ?? $response->json('data.avisos'))->toBe($avisos);
+})->with('capturas')->with([
+    'mismo nombre con otra escritura' => [
+        ['José', 'Pérez', 'López'], ['JOSE', ' perez', 'Lopez'],
+        [['codigo' => 'integrantes_repetidos', 'mensaje' => 'Los dos integrantes se llaman igual (José Pérez López); revisa que no sea la misma persona.']],
+    ],
+    'mismo nombre sin apellido materno' => [
+        ['Ana', 'Cruz', null], ['Ana', 'Cruz', null],
+        [['codigo' => 'integrantes_repetidos', 'mensaje' => 'Los dos integrantes se llaman igual (Ana Cruz); revisa que no sea la misma persona.']],
+    ],
+    'solo cambia el apellido materno' => [['Ana', 'Cruz', null], ['Ana', 'Cruz', 'Ruiz'], []],
+]);
+
+it('no compara los nombres en la previsualización si a uno le falta el apellido paterno', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+
+    $response = capturar('/api/v1/parejas/previsualizacion', $capturador, ['integrantes' => [
+        ['nombres' => 'Ana', 'edad' => 15],
+        ['nombres' => 'Ana', 'apellido_paterno' => 'Cruz', 'edad' => 16],
+    ]]);
+
+    $response->assertOk()->assertJsonPath('data.avisos', []);
 });
 
 it('previsualiza con la edad de cada integrante y nada más', function () {

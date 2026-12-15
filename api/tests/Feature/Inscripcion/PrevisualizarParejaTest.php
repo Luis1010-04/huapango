@@ -88,6 +88,30 @@ it('avisa tarjeta_fuera_de_rango solo si la tarjeta existe y no es del rango de 
     'que no existe (la valida el alta)' => [999, []],
 ]);
 
+it('avisa tarjeta_de_reserva si el número cae en la reserva del concurso, sin importar la mesa de la tarjeta', function (int $numero, ?string $mesaDeLaTarjeta) {
+    $mesas = mesasDeUnConcurso2027();
+    // La reserva crece a 701–800: las tarjetas 701 a 750 conservan la mesa de Adulto.
+    $mesas['adulto']->update(['tarjeta_hasta' => 700]);
+    Concurso::query()->findOrFail($mesas['adulto']->concurso_id)->update(['reserva_desde' => 701]);
+    Tarjeta::factory()->create([
+        'concurso_id' => $mesas['adulto']->concurso_id,
+        'numero' => $numero,
+        'mesa_id' => $mesaDeLaTarjeta === null ? null : $mesas[$mesaDeLaTarjeta]->id,
+    ]);
+    $capturador = User::factory()->capturador($mesas['adulto'])->create();
+
+    $response = previsualizarPareja($capturador, [30, 31], numeroTarjeta: $numero);
+
+    $response->assertOk()->assertJsonPath('data.avisos', [[
+        'codigo' => 'tarjeta_de_reserva',
+        'mensaje' => "La tarjeta {$numero} es de la reserva central; toma otra.",
+    ]]);
+})->with([
+    'sin mesa' => [760, null],
+    'primera de la reserva, con la mesa de Adulto' => [701, 'adulto'],
+    'última de la reserva' => [800, null],
+]);
+
 it('responde 422 edad_fuera_de_rango y nombra al integrante menor de la edad mínima', function () {
     $capturador = User::factory()->capturador(mesasDeUnConcurso2027()['infantil'])->create();
 
