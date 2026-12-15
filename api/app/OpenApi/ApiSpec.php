@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
  * (solo el token, sin "Bearer ").
  */
 #[OA\Info(
-    version: '0.2.0',
+    version: '0.4.0',
     description: 'API del XLII Concurso Nacional de Huapango Profesional. Rutas de negocio bajo /api/v1. '
         .'Todo está prohibido por defecto: cada endpoint indica el rol que lo usa. Los errores son '
         .'application/problem+json con un `codigo` estable.',

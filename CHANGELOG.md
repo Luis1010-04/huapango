@@ -110,6 +110,8 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   simultáneas con la misma tarjeta, gana una.
 - Prueba de que la mesa de la pareja sale del usuario autenticado: un `mesa_id` en el cuerpo del alta se ignora
   y tampoco cambia el aviso `tarjeta_fuera_de_rango`.
+- Prueba de que `API.md` y `DATABASE.md` citan la versión vigente del SRS y de que la especificación OpenAPI lleva la
+  versión de `API.md`.
 
 ### Changed
 
@@ -158,6 +160,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   comparaba con la calculada.
 - `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
   el mismo filtro de categorías activas que la previsualización.
+- SRS v1.7: la hoja de pre-registro ya no es un documento requerido (RF-INS-10, CA-17); nombre en tres campos con el
+  apellido materno opcional (RF-INS-05); solo el administrador técnico gestiona el alta masiva por CSV, antes también
+  el encargado (RF-INS-01); aviso si los dos integrantes se llaman igual (RF-INS-12); alcance y perfiles de la consulta
+  de parejas (§7). `API.md` (v0.4) y `DATABASE.md` (v0.5) citan v1.7, y la especificación OpenAPI declara 0.4.0.
 
 ### Fixed
 

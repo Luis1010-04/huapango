@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 /*
@@ -57,6 +58,35 @@ pest()->extend(TestCase::class)
 function esperarRechazo(string $restriccion, Closure $accion): void
 {
     expect(fn () => DB::transaction($accion))->toThrow(QueryException::class, $restriccion);
+}
+
+/**
+ * Ruta de un archivo de docs/, que vive en la raíz del monorepo, fuera de api/. En CI está en el
+ * checkout; en Docker, el servicio app lo monta de solo lectura en /var/www/docs (docker-compose.yml).
+ * Si falta, la prueba falla diciendo cómo arreglarlo (no con un error de archivo ni omitiéndose).
+ */
+function rutaEnDocs(string $archivo): string
+{
+    $ruta = dirname(__DIR__, 2).'/docs/'.$archivo;
+
+    if (! is_file($ruta)) {
+        Assert::fail(
+            "No encuentro docs/{$archivo} (buscado en {$ruta}). Las pruebas que comparan el código con los "
+            .'documentos leen docs/ de la raíz del monorepo. En Docker, el servicio app lo monta en '
+            .'/var/www/docs (docker-compose.yml): si el contenedor se creó antes de ese montaje, recréalo '
+            .'con `make up`.',
+        );
+    }
+
+    return $ruta;
+}
+
+/**
+ * Texto de un archivo de docs/ (ver rutaEnDocs()).
+ */
+function documentoDeDocs(string $archivo): string
+{
+    return (string) file_get_contents(rutaEnDocs($archivo));
 }
 
 /** PIN de los usuarios de las pruebas de acceso (se pasa como password: el modelo lo guarda con hash). */
