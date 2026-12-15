@@ -212,6 +212,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - `POST /parejas` acepta `observaciones` con saltos de línea de Windows (`\r\n`) y los guarda como `\n`; antes daba 422.
 - Repetir la `Idempotency-Key` con el mismo contenido escrito con otros espacios, otra forma Unicode u otro tipo de
   salto de línea responde `200` con la misma pareja; antes daba `409`.
+- Swagger ya no propone un `Idempotency-Key` fijo en `POST /parejas`: al probar dos altas seguidas con él, la segunda devolvía la primera pareja o daba `409`. Ahora solo indica el formato UUID. Los ejemplos del alta usan un teléfono del rango reservado `000`.
 
 ### Security
 

@@ -53,9 +53,37 @@ it('documenta las respuestas de cada endpoint, también las de error', function 
     'login' => ['/api/v1/auth/login', 'post', ['200', '401', '422', '429']],
     'logout' => ['/api/v1/auth/logout', 'post', ['204', '401', '429']],
     'me' => ['/api/v1/auth/me', 'get', ['200', '401', '429']],
+    'previsualización de pareja' => ['/api/v1/parejas/previsualizacion', 'post', ['200', '401', '403', '422', '429']],
+    'alta de pareja' => ['/api/v1/parejas', 'post', ['200', '201', '401', '403', '409', '422', '429']],
     'listado de parejas' => ['/api/v1/parejas', 'get', ['200', '401', '403', '422', '429']],
     'detalle de pareja' => ['/api/v1/parejas/{folio}', 'get', ['200', '401', '403', '404', '429']],
 ]);
+
+it('da un cuerpo de ejemplo con su codigo a cada respuesta de error de las parejas', function (string $ruta, string $metodo) {
+    $especificacion = especificacionOpenApi();
+    $errores = collect($especificacion['paths'][$ruta][$metodo]['responses'])->filter(fn (array $respuesta, int|string $estado) => (int) $estado >= 400);
+
+    expect($errores)->not->toBeEmpty();
+    foreach ($errores as $estado => $respuesta) {
+        $respuesta = isset($respuesta['$ref']) ? $especificacion['components']['responses'][basename($respuesta['$ref'])] : $respuesta;
+        $ejemplo = $respuesta['content']['application/problem+json']['example'] ?? [];
+
+        expect($ejemplo['status'] ?? null)->toBe((int) $estado)->and($ejemplo['codigo'] ?? '')->not->toBe('');
+    }
+})->with([
+    'previsualización' => ['/api/v1/parejas/previsualizacion', 'post'],
+    'alta' => ['/api/v1/parejas', 'post'],
+    'listado' => ['/api/v1/parejas', 'get'],
+    'detalle' => ['/api/v1/parejas/{folio}', 'get'],
+]);
+
+it('no propone un valor fijo de Idempotency-Key: repetirlo no registraría otra pareja', function () {
+    $parametro = collect(especificacionOpenApi()['paths']['/api/v1/parejas']['post']['parameters'])->firstWhere('name', 'Idempotency-Key');
+
+    expect($parametro['required'])->toBeTrue()
+        ->and($parametro['schema'])->toBe(['type' => 'string', 'format' => 'uuid'])
+        ->and($parametro)->not->toHaveKeys(['example', 'examples']);
+});
 
 /**
  * Los campos de un cuerpo JSON, con su ruta ("integrantes.0.edad") y sin sus valores.

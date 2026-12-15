@@ -118,10 +118,10 @@ final class ParejaController extends Controller
         parameters: [
             new OA\Parameter(
                 name: 'Idempotency-Key',
-                description: 'UUID obligatorio, uno nuevo por cada alta: reintentar con el mismo no duplica la pareja. Único por capturador. Sin él o vacío, 422 validacion.',
+                description: 'UUID obligatorio, uno nuevo por cada alta (no trae ejemplo a propósito: repetir uno devuelve la pareja que ya se registró con él). Para probar, genera uno con `uuidgen` o, en PowerShell, `[guid]::NewGuid()`. Reintentar con el mismo no duplica la pareja. Único por capturador. Sin él o vacío, 422 validacion.',
                 in: 'header',
                 required: true,
-                schema: new OA\Schema(type: 'string', format: 'uuid', example: '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01'),
+                schema: new OA\Schema(type: 'string', format: 'uuid'),
             ),
         ],
         responses: [
