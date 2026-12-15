@@ -45,6 +45,7 @@ Route::middleware('auth:sanctum')->prefix('parejas')->name('parejas.')->group(fu
 
     // Datos personales, también de menores: las respuestas no se guardan en caché.
     Route::middleware([SinCache::class, ExigirPermiso::para(Modulo::Inscripciones, Accion::Ver)])->group(function () {
+        Route::get('/', [ConsultaDeParejasController::class, 'listar'])->name('listar');
         Route::get('{folio}', [ConsultaDeParejasController::class, 'mostrar'])
             ->where('folio', '[A-Za-z0-9._-]+')
             ->name('mostrar');

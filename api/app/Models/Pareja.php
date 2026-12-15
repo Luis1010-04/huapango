@@ -90,6 +90,39 @@ class Pareja extends Model
     }
 
     /**
+     * Las que contienen todas las palabras del texto, cada una en el folio, el número de tarjeta, el
+     * municipio, el grupo o el nombre completo de un integrante, sin distinguir mayúsculas ni acentos
+     * (docs/API.md §4.4).
+     *
+     * Compara con strpos() y no con LIKE: el texto es literal, así que % y _ no son comodines ni hay nada
+     * que escapar. Recorre las parejas visibles (unas 800 por concurso) sin índice, en milisegundos; con
+     * muchas más convendría LIKE con los índices de trigramas de las columnas *_norm.
+     *
+     * @param  Builder<Pareja>  $consulta
+     */
+    #[Scope]
+    protected function buscar(Builder $consulta, string $texto): void
+    {
+        $palabras = preg_split('/\s+/u', $texto, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach (array_unique($palabras) as $palabra) {
+            $consulta->whereRaw(<<<'SQL'
+                strpos(
+                    concat_ws(
+                        ' ',
+                        lower(parejas.folio),
+                        (select tarjetas.numero from tarjetas where tarjetas.id = parejas.tarjeta_id),
+                        parejas.municipio_norm,
+                        parejas.grupo_norm,
+                        (select string_agg(integrantes.nombre_norm, ' ') from integrantes where integrantes.pareja_id = parejas.id)
+                    ),
+                    public.normalizar_texto(?::text)
+                ) > 0
+                SQL, [$palabra]);
+        }
+    }
+
+    /**
      * Si el usuario puede ver esta pareja: la regla de visiblePara() para una ya cargada.
      */
     public function esVisiblePara(User $usuario): bool

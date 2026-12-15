@@ -150,6 +150,7 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 - Único parcial `parejas (tarjeta_id) WHERE estado = 'activa'` y `concursos (activo) WHERE activo`.
 - Únicos `parejas (registrada_por, idempotency_key)` y `parejas (concurso_id, id)`.
 - GIN con `pg_trgm` en `integrantes.nombre_norm`, `parejas.municipio_norm` y `parejas.grupo_norm`.
+- **Búsqueda del listado** (`GET /parejas?q=`, [`API.md`](API.md) §4.4): usa las columnas `*_norm` que ya existen y `normalizar_texto()`, sin extensiones ni columnas nuevas. Une los datos de la pareja en un texto y busca cada palabra con `strpos()`, sin índice: con unas 800 parejas por concurso basta, y el texto del usuario es literal (no hay comodines que escapar). Si el volumen creciera mucho, la alternativa es `LIKE` con `ESCAPE` sobre los índices de trigramas.
 - `bitacora (entidad, entidad_id)` y `bitacora (created_at)`.
 
 ## 7. Invariantes que la base debe garantizar

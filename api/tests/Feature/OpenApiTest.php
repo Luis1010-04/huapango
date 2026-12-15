@@ -1,5 +1,9 @@
 <?php
 
+use App\Enums\EstadoInscripcion;
+use App\Enums\EstadoPareja;
+use App\Enums\OrdenDeParejas;
+use App\Enums\OrigenCategoria;
 use App\Enums\Rol;
 use App\OpenApi\Ejemplos;
 use Illuminate\Support\Arr;
@@ -49,6 +53,7 @@ it('documenta las respuestas de cada endpoint, también las de error', function 
     'login' => ['/api/v1/auth/login', 'post', ['200', '401', '422', '429']],
     'logout' => ['/api/v1/auth/logout', 'post', ['204', '401', '429']],
     'me' => ['/api/v1/auth/me', 'get', ['200', '401', '429']],
+    'listado de parejas' => ['/api/v1/parejas', 'get', ['200', '401', '403', '422', '429']],
     'detalle de pareja' => ['/api/v1/parejas/{folio}', 'get', ['200', '401', '403', '404', '429']],
 ]);
 
@@ -73,3 +78,26 @@ it('pone en el ejemplo del detalle los mismos campos que la respuesta real de ca
     'completo' => [Rol::EncargadoEvento, Ejemplos::PAREJA_DETALLADA],
     'reducido' => [Rol::Cobrador, Ejemplos::PAREJA_DETALLADA_REDUCIDA],
 ]);
+
+it('pone en el ejemplo del listado los mismos campos que la respuesta real de cada perfil', function (Rol $rol, array $ejemplo) {
+    parejaDeMesa(mesasDeUnConcurso2027()['juvenil']);
+
+    $real = $this->withToken(tokenDe(usuarioConRol($rol)))->getJson('/api/v1/parejas')->assertOk();
+
+    expect(camposDe($ejemplo))->toBe(camposDe($real->json('data.0')))
+        ->and(camposDe(Ejemplos::META))->toBe(camposDe($real->json('meta')));
+})->with([
+    'completo' => [Rol::EncargadoEvento, Ejemplos::PAREJA_LISTADA],
+    'reducido' => [Rol::Cobrador, Ejemplos::PAREJA_LISTADA_REDUCIDA],
+]);
+
+it('documenta en el listado los valores que acepta la API en cada parámetro', function () {
+    $parametros = collect(especificacionOpenApi()['paths']['/api/v1/parejas']['get']['parameters'])->keyBy('name');
+
+    expect($parametros->keys()->all())->toBe(['page', 'per_page', 'q', 'estilo', 'categoria', 'mesa', 'estado', 'estado_inscripcion', 'categoria_origen', 'orden'])
+        ->and($parametros['orden']['schema']['enum'])->toEqualCanonicalizing(OrdenDeParejas::parametros())
+        ->and($parametros['orden']['schema']['default'])->toBe(OrdenDeParejas::POR_DEFECTO)
+        ->and($parametros['estado']['schema']['enum'])->toBe(array_column(EstadoPareja::cases(), 'value'))
+        ->and($parametros['estado_inscripcion']['schema']['enum'])->toBe(array_column(EstadoInscripcion::cases(), 'value'))
+        ->and($parametros['categoria_origen']['schema']['enum'])->toBe(array_column(OrigenCategoria::cases(), 'value'));
+});

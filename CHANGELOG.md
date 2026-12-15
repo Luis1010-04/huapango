@@ -118,6 +118,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   rechazando con `422` y el mismo código.
 - Fuera de producción, leer una relación de Eloquent que no se cargó lanza una excepción (`Model::preventLazyLoading()`): una consulta por fila (N+1) hace fallar las pruebas. En el perfil `evento` no se bloquea.
 - `GET /parejas/{folio}`: detalle de una pareja registrada (SRS §7, M03). El capturador ve las de su mesa; el encargado del evento, el organizador, el auditor y el cobrador, todas; las dadas de baja, solo el encargado y el auditor (`ParejaPolicy`, `Pareja::visiblePara()`). Una pareja fuera del alcance del usuario responde `404`, igual que un folio que no existe. El organizador y el cobrador reciben el perfil reducido: sin teléfono, observaciones, observación de la categoría, quién registró, documentos ni firma de tutor. Respuestas con `Cache-Control: no-store`.
+- `GET /parejas`: listado paginado en el servidor (DataTables), con el mismo alcance y los mismos perfiles que el detalle. Búsqueda `q` sin distinguir mayúsculas ni acentos en folio, tarjeta, municipio, grupo y nombre completo (todas las palabras); filtros `estilo`, `categoria`, `mesa`, `estado`, `estado_inscripcion` y `categoria_origen`; `orden` por una lista fija de columnas, y `meta` con `total` y `total_filtrado`. Un parámetro inválido da `422`.
 
 ### Changed
 

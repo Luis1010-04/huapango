@@ -85,7 +85,7 @@ Todas son lecturas del capturador con la habilidad `registro:leer`. La columna *
 |---|---|---|---|---|
 | POST | `/parejas/previsualizacion` | Capturador | `inscripciones.crear` | (implementado) **No guarda.** Calcula categoría, promedio, diferencia y avisos con los mismos datos del alta (§4.1); solo las edades son obligatorias. |
 | POST | `/parejas` | Capturador | `inscripciones.crear` | (implementado) Registra la pareja con sus dos integrantes y la tarjeta. Devuelve la pareja y `avisos` (§4). |
-| GET | `/parejas` | Capturador | `inscripciones.ver` | Parejas **de su mesa**. Filtros: `q` (nombre, folio o tarjeta), `estilo`, `categoria`, `estado_inscripcion`. |
+| GET | `/parejas` | Capturador (su mesa), ENC, ORG, AUD y COB | `inscripciones.ver` | (implementado) Tabla paginada en el servidor, con búsqueda, filtros y orden (§4.2 y §4.4). |
 | GET | `/parejas/{folio}` | Capturador (su mesa), ENC, ORG, AUD y COB | `inscripciones.ver` | (implementado) Detalle, con los campos del perfil del rol (§4.2 y §4.3). |
 | PATCH | `/parejas/{folio}` | Capturador | `inscripciones.editar` | Corrige datos mientras esté en `registrada` o `documentos_verificados`. Si cambia la categoría o la tarjeta pide `motivo`. La corrección del número de tarjeta es un `UPDATE` que queda en bitácora (valor anterior y nuevo); el número anterior queda libre. |
 | POST | `/parejas/{folio}/verificar-documentos` | Capturador | `inscripciones.editar` | Pasa a `documentos_verificados` si todo lo requerido está marcado. |
@@ -132,7 +132,7 @@ Detalles de la implementación:
 La excepción de ENC para menores de 6 años (RF-INS-06, [SUPUESTO]) y el cambio manual de categoría quedan fuera de la previsualización: `categoria_manual` se valida si viene, pero no cambia la categoría sugerida ni los avisos.
 
 ### 4.2 Consulta de parejas: alcance y perfil por rol
-Aplica al detalle (§4.3). La ruta exige `inscripciones.ver` con la habilidad `registro:leer` (§6); `App\Policies\ParejaPolicy` decide qué parejas ve cada quien y `Rol::perfilDePareja()`, qué campos ([`SRS.md`](SRS.md) §7, "Consulta de parejas").
+Aplica al detalle (§4.3) y al listado (§4.4). La ruta exige `inscripciones.ver` con la habilidad `registro:leer` (§6); `App\Policies\ParejaPolicy` decide qué parejas ve cada quien y `Rol::perfilDePareja()`, qué campos ([`SRS.md`](SRS.md) §7, "Consulta de parejas").
 
 | Rol | Parejas que ve | Dadas de baja (`estado: inactiva`) | Perfil |
 |---|---|---|---|
@@ -151,6 +151,31 @@ Aplica al detalle (§4.3). La ruta exige `inscripciones.ver` con la habilidad `r
 ### 4.3 Detalle (`GET /parejas/{folio}`, implementado)
 - `200`: `{"data": {pareja}}`. Los campos del alta (§4) más `estado`, `registrada_por` (nombre de quien la registró) y, por integrante, `nombre_completo`.
 - `404 no_encontrado`: el folio no existe o la pareja está fuera del alcance del usuario. La respuesta es la misma en los dos casos: un `403` diría que la pareja existe.
+- `401` sin token; `403 sin_permiso` si el rol no consulta parejas o el token no trae `registro:leer`.
+
+### 4.4 Listado (`GET /parejas`, implementado)
+Pensado para una tabla con paginación en el servidor (DataTables *server-side*).
+
+| Parámetro | Valores | Por defecto |
+|---|---|---|
+| `page` | Entero desde 1. Después de la última página, `data` llega vacía con su `meta` correcta | `1` |
+| `per_page` | Entero de 1 a 100 | `25` |
+| `q` | Búsqueda libre, hasta 100 caracteres | — |
+| `estilo` | Clave del estilo, sin distinguir mayúsculas | — |
+| `categoria` | Clave de la categoría **vigente** de la pareja | — |
+| `mesa` | `id` de la mesa donde se registró: el mismo de `data.mesa.id` en `GET /auth/me` | — |
+| `estado` | `activa` o `inactiva` | Las que el rol ve |
+| `estado_inscripcion` | `preregistrada`, `registrada`, `documentos_verificados`, `hoja_impresa`, `confirmada`, `pagada` | — |
+| `categoria_origen` | `sistema` o `capturador` | — |
+| `orden` | `folio`, `numero_tarjeta`, `categoria`, `estilo`, `municipio` o `registrada_at`; con `-` al inicio, descendente | `-registrada_at` |
+
+- **Validación:** un parámetro vacío cuenta como no enviado. Uno fuera de rango, con un valor que no existe en el catálogo o con un orden fuera de la lista da `422 validacion` (`errores.<parámetro>`); nada se corrige en silencio. Los parámetros que no están en la tabla se ignoran.
+- **Filtros:** se combinan con Y. Se aplican **sobre** lo que el rol ve: un capturador que pide otra mesa, o un rol que pide `estado=inactiva` sin verlas, recibe `200` con la lista vacía.
+- **Búsqueda `q`:** en el folio, el número de tarjeta, el municipio, el grupo y el nombre completo de cada integrante, sin distinguir mayúsculas ni acentos. Encuentra partes de palabra. Con varias palabras, la pareja debe tener **todas**, en cualquiera de esos datos: "ana lopez" encuentra a Ana López Ruiz. El `%`, el `_` y la `\` se buscan tal cual. No busca en datos que un perfil no ve (teléfono, observaciones, quién registró).
+- **Cómo busca:** compara con las columnas normalizadas (`integrantes.nombre_norm`, `parejas.municipio_norm`, `parejas.grupo_norm`) y `normalizar_texto()` de la base, con `strpos()` ([`DATABASE.md`](DATABASE.md) §6).
+- **Orden:** los empates se ordenan por folio en la misma dirección, así las páginas no repiten ni saltan parejas. `categoria` ordena por edad (Infantil, Juvenil, Adulto); las parejas sin el dato van al final.
+- `200`: `{"data": [...], "meta": {"total", "total_filtrado", "pagina", "por_pagina", "paginas"}}`. `total` son las parejas que ve el usuario, sin filtros; `total_filtrado`, las que además cumplen la búsqueda y los filtros; `paginas` se calcula con `total_filtrado` y es `0` si no hay resultados.
+- **Cada pareja:** `folio`, `estado`, `estado_inscripcion`, `estilo`, `categoria`, `numero_tarjeta`, `mesa` (nombre), `municipio`, `grupo`, `telefono`\*, `integrantes` (`posicion`, `nombres`, `apellido_paterno`, `apellido_materno`, `nombre_completo`, `edad`), `registrada_at`, `registrada_por`\*. Con \*, solo en el perfil completo. El resto está en el detalle.
 - `401` sin token; `403 sin_permiso` si el rol no consulta parejas o el token no trae `registro:leer`.
 
 ## 5. Hoja de confirmación y pago (`GET /parejas/{folio}/hoja`)

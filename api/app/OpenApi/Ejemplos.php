@@ -38,6 +38,22 @@ final class Ejemplos
         'diferencia_edad' => 1,
     ];
 
+    public const PAREJA_LISTADA = [
+        ...self::PAREJA,
+        'telefono' => '000 123 4567',
+        'integrantes' => [self::INTEGRANTE_1, self::INTEGRANTE_2],
+        'registrada_at' => '2027-02-05T22:15:00Z',
+        'registrada_por' => 'Capturador mesa Juvenil',
+    ];
+
+    public const PAREJA_LISTADA_REDUCIDA = [
+        ...self::PAREJA,
+        'integrantes' => [self::INTEGRANTE_1, self::INTEGRANTE_2],
+        'registrada_at' => '2027-02-05T22:15:00Z',
+    ];
+
+    public const META = ['total' => 312, 'total_filtrado' => 1, 'pagina' => 1, 'por_pagina' => 25, 'paginas' => 1];
+
     public const PAREJA_DETALLADA = [
         ...self::PAREJA,
         'telefono' => '000 123 4567',
