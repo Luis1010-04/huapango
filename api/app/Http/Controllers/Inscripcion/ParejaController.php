@@ -12,10 +12,7 @@ use App\Http\Requests\Inscripcion\RegistrarParejaRequest;
 use App\Http\Resources\AvisoResource;
 use App\Http\Resources\ParejaResource;
 use App\Http\Resources\PrevisualizacionParejaResource;
-use App\Models\User;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 use OpenApi\Attributes as OA;
@@ -32,9 +29,11 @@ final class ParejaController extends Controller
         description: 'Solo el capturador (inscripciones.crear, habilidad registro:escribir). **No guarda nada.** '
             .'Calcula la categoría de la pareja con las categorías del concurso de su mesa: la del integrante mayor '
             .'(RF-INS-06), con el promedio y la diferencia de edad. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa y, si viene numero_tarjeta y la tarjeta existe pero no es '
-            .'del rango de su mesa, tarjeta_fuera_de_rango. Un integrante menor que la edad mínima (6) da 422 '
-            .'edad_fuera_de_rango. Recibe la misma forma que el alta; la tarjeta se valida en el alta.',
+            .'diferencia_edad, categoria_distinta_a_mesa; si viene numero_tarjeta y la tarjeta existe, tarjeta_de_reserva '
+            .'(es de la reserva central: el alta la rechazará) o tarjeta_fuera_de_rango (no es del rango de su mesa); y si '
+            .'vienen los dos nombres, integrantes_repetidos (se llaman igual). Un integrante menor que la edad mínima (6) da 422 '
+            .'edad_fuera_de_rango. Recibe la misma forma que el alta (esquema AltaPareja), con la misma normalización y las '
+            .'mismas reglas, pero solo la edad de cada integrante es obligatoria: lo demás se valida si viene.',
         summary: 'Previsualizar la categoría de una pareja',
         security: [['sanctum' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
@@ -45,6 +44,9 @@ final class ParejaController extends Controller
                     description: 'Lista JSON ([...]) de exactamente 2 integrantes; un objeto como {"0": ..., "1": ...} da 422 validacion.',
                     type: 'array',
                     items: new OA\Items(required: ['edad'], properties: [
+                        new OA\Property(property: 'nombres', type: 'string', maxLength: 100, nullable: true, example: 'Ana Sofía'),
+                        new OA\Property(property: 'apellido_paterno', type: 'string', maxLength: 100, nullable: true, example: 'Hernández'),
+                        new OA\Property(property: 'apellido_materno', type: 'string', maxLength: 100, nullable: true, example: 'Ruiz'),
                         new OA\Property(property: 'edad', description: 'Años cumplidos al día del concurso (entero, 0 a 120).', type: 'integer', maximum: 120, minimum: 0, example: 16),
                     ], type: 'object'),
                     maxItems: 2,
@@ -52,7 +54,7 @@ final class ParejaController extends Controller
                 ),
                 new OA\Property(
                     property: 'numero_tarjeta',
-                    description: 'Opcional. Solo para avisar tarjeta_fuera_de_rango si la tarjeta no es del rango de su mesa; no se valida aquí.',
+                    description: 'Opcional. Solo para avisar tarjeta_de_reserva o tarjeta_fuera_de_rango; que exista y esté libre lo valida el alta.',
                     type: 'integer',
                     nullable: true,
                     example: 10,
@@ -95,6 +97,7 @@ final class ParejaController extends Controller
             $edad1,
             $edad2,
             $request->numeroTarjeta(),
+            $request->nombresCompletos(),
         ));
     }
 
@@ -105,7 +108,7 @@ final class ParejaController extends Controller
             .'dos integrantes y la tarjeta, en una transacción: calcula la categoría (la del integrante mayor; categoria_manual '
             .'exige categoria_observacion y solo puede subirla: una menor da 422 categoria_menor_a_la_calculada), asigna el folio y escribe la bitácora. La tarjeta debe existir, '
             .'estar libre y no ser de la reserva central; puede ser del rango de cualquier mesa. Si no, 422 y no se registra nada. Avisos (no bloquean): categoria_del_mayor, '
-            .'diferencia_edad, categoria_distinta_a_mesa (la categoría registrada, también la manual, no es la de su mesa), tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa) y nombre_duplicado. Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
+            .'diferencia_edad, categoria_distinta_a_mesa (la categoría registrada, también la manual, no es la de su mesa), tarjeta_fuera_de_rango (la tarjeta no es del rango de su mesa), integrantes_repetidos (los dos se llaman igual) y nombre_duplicado (uno por integrante; el mensaje dice cuál). Idempotency-Key es obligatoria (sin ella o vacía, 422): repetir la misma clave con los mismos datos devuelve '
             .'la pareja ya registrada (200); con otros datos, 409. Los textos no admiten caracteres Unicode de control ni de formato '
             .'(Cc y Cf, como el byte nulo, U+001C o U+200B): 422 validacion; observaciones admite salto de línea y tabulador.',
         summary: 'Registrar una pareja',
@@ -115,10 +118,10 @@ final class ParejaController extends Controller
         parameters: [
             new OA\Parameter(
                 name: 'Idempotency-Key',
-                description: 'UUID obligatorio, uno nuevo por cada alta: reintentar con el mismo no duplica la pareja. Único por capturador. Sin él o vacío, 422 validacion.',
+                description: 'UUID obligatorio, uno nuevo por cada alta (no trae ejemplo a propósito: repetir uno devuelve la pareja que ya se registró con él). Para probar, genera uno con `uuidgen` o, en PowerShell, `[guid]::NewGuid()`. Reintentar con el mismo no duplica la pareja. Único por capturador. Sin él o vacío, 422 validacion.',
                 in: 'header',
                 required: true,
-                schema: new OA\Schema(type: 'string', format: 'uuid', example: '3f1c2a7e-8b4d-4c1e-9f2a-6d5b7c8e9a01'),
+                schema: new OA\Schema(type: 'string', format: 'uuid'),
             ),
         ],
         responses: [
@@ -165,19 +168,5 @@ final class ParejaController extends Controller
             ->additional(['avisos' => AvisoResource::lista($registro->avisos)])
             ->response()
             ->setStatusCode($registro->repetida ? 200 : 201);
-    }
-
-    /**
-     * @throws AuthenticationException
-     */
-    private function usuarioAutenticado(Request $request): User
-    {
-        $usuario = $request->user();
-
-        if (! $usuario instanceof User) {
-            throw new AuthenticationException;
-        }
-
-        return $usuario;
     }
 }

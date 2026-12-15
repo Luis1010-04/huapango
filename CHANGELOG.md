@@ -110,6 +110,16 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   simultáneas con la misma tarjeta, gana una.
 - Prueba de que la mesa de la pareja sale del usuario autenticado: un `mesa_id` en el cuerpo del alta se ignora
   y tampoco cambia el aviso `tarjeta_fuera_de_rango`.
+- Prueba de que `API.md` y `DATABASE.md` citan la versión vigente del SRS y de que la especificación OpenAPI lleva la
+  versión de `API.md`.
+- Aviso `integrantes_repetidos` en el alta y en la previsualización: los dos integrantes de la pareja tienen el mismo
+  nombre completo, sin distinguir acentos ni mayúsculas (RF-INS-12).
+- La previsualización avisa `tarjeta_de_reserva` si el número cae en la reserva central del concurso; el alta lo sigue
+  rechazando con `422` y el mismo código.
+- Fuera de producción, leer una relación de Eloquent que no se cargó lanza una excepción (`Model::preventLazyLoading()`): una consulta por fila (N+1) hace fallar las pruebas. En el perfil `evento` no se bloquea.
+- `GET /parejas/{folio}`: detalle de una pareja registrada (SRS §7, M03). El capturador ve las de su mesa; el encargado del evento, el organizador, el auditor y el cobrador, todas; las dadas de baja, solo el encargado y el auditor (`ParejaPolicy`, `Pareja::visiblePara()`). Una pareja fuera del alcance del usuario responde `404`, igual que un folio que no existe. El organizador y el cobrador reciben el perfil reducido: sin teléfono, observaciones, observación de la categoría, quién registró, documentos ni firma de tutor. Respuestas con `Cache-Control: no-store`.
+- `GET /parejas`: listado paginado en el servidor (DataTables), con el mismo alcance y los mismos perfiles que el detalle. Búsqueda `q` sin distinguir mayúsculas ni acentos en folio, tarjeta, municipio, grupo y nombre completo (todas las palabras); filtros `estilo`, `categoria`, `mesa`, `estado`, `estado_inscripcion` y `categoria_origen`; `orden` por una lista fija de columnas, y `meta` con `total` y `total_filtrado`. Un parámetro inválido da `422`.
+- `ParejasDemoSeeder`: 50 parejas ficticias para probar el listado (`make seed SEEDER=ParejasDemoSeeder`). Solo con `APP_ENV=local` y a petición: ningún otro seeder las crea. Deja libres las primeras tarjetas de cada mesa.
 
 ### Changed
 
@@ -158,6 +168,19 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   comparaba con la calculada.
 - `POST /parejas` lee la mesa, el concurso y las categorías una sola vez por alta (antes, dos o tres veces), con
   el mismo filtro de categorías activas que la previsualización.
+- SRS v1.7: la hoja de pre-registro ya no es un documento requerido (RF-INS-10, CA-17); nombre en tres campos con el
+  apellido materno opcional (RF-INS-05); solo el administrador técnico gestiona el alta masiva por CSV, antes también
+  el encargado (RF-INS-01); aviso si los dos integrantes se llaman igual (RF-INS-12); alcance y perfiles de la consulta
+  de parejas (§7). `API.md` (v0.4) y `DATABASE.md` (v0.5) citan v1.7, y la especificación OpenAPI declara 0.4.0.
+- `POST /parejas` y `POST /parejas/previsualizacion` comparten normalización, reglas y mensajes
+  (`DatosDeParejaRequest`). Nombres, apellidos, municipio y grupo se guardan en Unicode NFC, con un solo espacio entre
+  palabras, y deben tener al menos una letra; `telefono` exige al menos 7 dígitos; `estilo` no distingue mayúsculas.
+  La previsualización valida ahora todos los campos del alta que vengan; solo la edad es obligatoria.
+- `categoria_observacion` sin `categoria_manual` responde `422 validacion`; antes se ignoraba en silencio.
+- El mensaje del aviso `nombre_duplicado` dice a qué integrante se refiere ("El integrante 2 (…) ya está inscrito…");
+  antes, si los dos se llamaban igual, salían dos avisos idénticos.
+- La hoja de pre-registro deja de ser un documento de la inscripción (SRS v1.7, RF-INS-10): `documentos` ya no trae `hoja_preregistro` ni la acepta (se ignora si se envía), y una migración con reversa elimina `integrantes.doc_hoja_preregistro`. Las llaves `acta`, `curp`, `ine` y `foto` no cambian. Las bases de desarrollo que ya existen la aplican con `make migrate`.
+- Los tokens del encargado del evento, el organizador, el auditor y el cobrador traen la habilidad `registro:leer` (antes, ninguna), para consultar parejas. Los emitidos antes no la tienen: hay que volver a entrar, o volver a sembrar los usuarios de desarrollo.
 
 ### Fixed
 
@@ -187,6 +210,10 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - Swagger UI y su JSON apagados en el perfil `evento` (`L5_SWAGGER_ENABLED=false` en Compose).
 - `docs/ENTORNO.md` §8: lista de verificación de la red del evento (Wi-Fi exclusivo del personal, WPA2/WPA3,
   clave limitada y red aparte para el público) y el sistema operativo del servidor como decisión pendiente.
+- `POST /parejas` acepta `observaciones` con saltos de línea de Windows (`\r\n`) y los guarda como `\n`; antes daba 422.
+- Repetir la `Idempotency-Key` con el mismo contenido escrito con otros espacios, otra forma Unicode u otro tipo de
+  salto de línea responde `200` con la misma pareja; antes daba `409`.
+- Swagger ya no propone un `Idempotency-Key` fijo en `POST /parejas`: al probar dos altas seguidas con él, la segunda devolvía la primera pareja o daba `409`. Ahora solo indica el formato UUID. Los ejemplos del alta usan un teléfono del rango reservado `000`.
 
 ### Security
 

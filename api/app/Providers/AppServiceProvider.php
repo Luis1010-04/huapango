@@ -7,6 +7,7 @@ use App\Domain\Acceso\MatrizPermisos;
 use App\Domain\Acceso\Permiso;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -30,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Fuera de producción, leer una relación sin cargar lanza una excepción: las consultas N+1 fallan en
+        // las pruebas. En producción solo harían más lenta la respuesta.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         $this->definirPermisos();
         $this->definirLimitesDePeticiones();
 

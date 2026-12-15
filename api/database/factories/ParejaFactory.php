@@ -71,6 +71,19 @@ class ParejaFactory extends Factory
     }
 
     /**
+     * Registrada en esa mesa, con su categoría y una tarjeta nueva suya. El estilo se crea aparte si no
+     * se indica.
+     */
+    public function enMesa(Mesa $mesa): static
+    {
+        return $this->state(fn () => [
+            'concurso_id' => $mesa->concurso_id,
+            'mesa_id' => $mesa->id,
+            'categoria_id' => $mesa->categoria_id,
+        ]);
+    }
+
+    /**
      * Pareja dada de baja (borrado lógico) con fecha, usuario y motivo.
      */
     public function inactiva(string $motivo = 'Baja solicitada por la pareja'): static

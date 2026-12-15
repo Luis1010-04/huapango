@@ -10,7 +10,9 @@ use App\Enums\OrigenCategoria;
 use App\Enums\OrigenRegistro;
 use Database\Factories\ParejaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +67,70 @@ class Pareja extends Model
             'diferencia_edad' => 'integer',
             'inactivada_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Solo las parejas que el usuario puede ver (docs/SRS.md §7): el capturador, las de su mesa; las
+     * dadas de baja, solo ENC y AUD. La mesa sale del usuario, nunca de la petición. Es la misma regla
+     * que esVisiblePara(); si el rol consulta parejas o no, lo decide antes el permiso de la ruta.
+     *
+     * @param  Builder<Pareja>  $consulta
+     */
+    #[Scope]
+    protected function visiblePara(Builder $consulta, User $usuario): void
+    {
+        if ($usuario->role->requiereMesa()) {
+            // Sin mesa no ve ninguna (la base no lo permite): where(..., null) buscaría las que no tienen mesa.
+            $consulta->where('parejas.mesa_id', $usuario->mesa_id ?? 0);
+        }
+
+        if (! $usuario->role->veParejasInactivas()) {
+            $consulta->where('parejas.estado', EstadoPareja::Activa);
+        }
+    }
+
+    /**
+     * Las que contienen todas las palabras del texto, cada una en el folio, el número de tarjeta, el
+     * municipio, el grupo o el nombre completo de un integrante, sin distinguir mayúsculas ni acentos
+     * (docs/API.md §4.4).
+     *
+     * Compara con strpos() y no con LIKE: el texto es literal, así que % y _ no son comodines ni hay nada
+     * que escapar. Recorre las parejas visibles (unas 800 por concurso) sin índice, en milisegundos; con
+     * muchas más convendría LIKE con los índices de trigramas de las columnas *_norm.
+     *
+     * @param  Builder<Pareja>  $consulta
+     */
+    #[Scope]
+    protected function buscar(Builder $consulta, string $texto): void
+    {
+        $palabras = preg_split('/\s+/u', $texto, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach (array_unique($palabras) as $palabra) {
+            $consulta->whereRaw(<<<'SQL'
+                strpos(
+                    concat_ws(
+                        ' ',
+                        lower(parejas.folio),
+                        (select tarjetas.numero from tarjetas where tarjetas.id = parejas.tarjeta_id),
+                        parejas.municipio_norm,
+                        parejas.grupo_norm,
+                        (select string_agg(integrantes.nombre_norm, ' ') from integrantes where integrantes.pareja_id = parejas.id)
+                    ),
+                    public.normalizar_texto(?::text)
+                ) > 0
+                SQL, [$palabra]);
+        }
+    }
+
+    /**
+     * Si el usuario puede ver esta pareja: la regla de visiblePara() para una ya cargada.
+     */
+    public function esVisiblePara(User $usuario): bool
+    {
+        $deSuMesa = ! $usuario->role->requiereMesa()
+            || ($usuario->mesa_id !== null && $this->mesa_id === $usuario->mesa_id);
+
+        return $deSuMesa && ($this->estado === EstadoPareja::Activa || $usuario->role->veParejasInactivas());
     }
 
     /**

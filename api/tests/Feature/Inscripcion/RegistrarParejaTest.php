@@ -5,7 +5,6 @@ use App\Enums\OrigenCategoria;
 use App\Enums\Rol;
 use App\Models\Bitacora;
 use App\Models\Concurso;
-use App\Models\Estilo;
 use App\Models\Integrante;
 use App\Models\Mesa;
 use App\Models\Pareja;
@@ -13,91 +12,11 @@ use App\Models\Tarjeta;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 
 /*
  * POST /api/v1/parejas (docs/API.md §4): alta de una pareja en la mesa del capturador, con
  * inscripciones.crear y la habilidad registro:escribir. CA-02 y CA-03 del SRS.
  */
-
-/**
- * Concurso 2027 con el estilo "huasteco", las tarjetas 251 y 252 (mesa Juvenil), 10 (mesa Infantil)
- * y 760 (sin mesa, en la reserva central 751–800 del concurso), y un capturador de la mesa Juvenil.
- *
- * @return array{capturador: User, concurso: Concurso, mesas: array<string, Mesa>}
- */
-function escenarioDeAlta(): array
-{
-    $mesas = mesasDeUnConcurso2027();
-    $concurso = Concurso::query()->findOrFail($mesas['juvenil']->concurso_id);
-    Estilo::factory()->create(['concurso_id' => $concurso->id, 'clave' => 'huasteco', 'nombre' => 'Huasteco']);
-
-    foreach ([251 => 'juvenil', 252 => 'juvenil', 10 => 'infantil'] as $numero => $mesa) {
-        Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => $numero, 'mesa_id' => $mesas[$mesa]->id]);
-    }
-    Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => 760, 'mesa_id' => null]);
-
-    return [
-        'capturador' => User::factory()->capturador($mesas['juvenil'])->create(),
-        'concurso' => $concurso,
-        'mesas' => $mesas,
-    ];
-}
-
-/**
- * Cuerpo válido del alta: pareja Juvenil (15 y 16 años) con la tarjeta 251. $cambios reemplaza
- * campos de primer nivel.
- *
- * @param  array<string, mixed>  $cambios
- * @return array<string, mixed>
- */
-function altaDePareja(array $cambios = []): array
-{
-    return array_replace([
-        'estilo' => 'huasteco',
-        'integrantes' => [
-            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15),
-            integranteDeAlta('Luis', 'Martínez', null, 16),
-        ],
-        'municipio' => 'Huejutla de Reyes',
-        'grupo' => null,
-        'telefono' => '771 123 4567',
-        'observaciones' => null,
-        'numero_tarjeta' => 251,
-    ], $cambios);
-}
-
-/**
- * @return array<string, mixed>
- */
-function integranteDeAlta(string $nombres, string $apellidoPaterno, ?string $apellidoMaterno, int $edad): array
-{
-    return [
-        'nombres' => $nombres,
-        'apellido_paterno' => $apellidoPaterno,
-        'apellido_materno' => $apellidoMaterno,
-        'edad' => $edad,
-        'documentos' => ['acta' => true, 'curp' => true, 'foto' => true],
-        'firma_tutor' => $edad < 18,
-    ];
-}
-
-/**
- * POST /parejas con el token del usuario (habilidades de su rol, o las dadas) y la Idempotency-Key
- * dada o, si no se indica, una nueva (es obligatoria).
- *
- * @param  array<string, mixed>  $cuerpo
- * @param  list<string>|null  $habilidades
- */
-function registrarPareja(User $usuario, array $cuerpo, ?string $idempotencyKey = null, ?array $habilidades = null): TestResponse
-{
-    app('auth')->forgetGuards();
-
-    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas', $cuerpo, [
-        'Idempotency-Key' => $idempotencyKey ?? (string) Str::uuid(),
-    ]);
-}
 
 it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y responde 201', function () {
     ['capturador' => $capturador, 'concurso' => $concurso, 'mesas' => $mesas] = escenarioDeAlta();
@@ -117,7 +36,7 @@ it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y
         ->assertJsonPath('data.numero_tarjeta', 251)
         ->assertJsonPath('data.mesa', 'Mesa Juvenil')
         ->assertJsonPath('data.integrantes.0.nombres', 'Ana Sofía')
-        ->assertJsonPath('data.integrantes.0.documentos', ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true, 'hoja_preregistro' => false])
+        ->assertJsonPath('data.integrantes.0.documentos', ['acta' => true, 'curp' => true, 'ine' => false, 'foto' => true])
         ->assertJsonPath('data.integrantes.1.apellido_materno', null)
         ->assertJsonPath('avisos', []);
 
@@ -137,6 +56,16 @@ it('registra la pareja con folio, tarjeta, sus dos integrantes y la bitácora, y
             'categoria_calculada' => 'juvenil', 'categoria_origen' => 'sistema', 'estado_inscripcion' => 'registrada',
             'origen' => 'api',
         ]);
+});
+
+it('ignora la marca hoja_preregistro, que ya no es un documento (RF-INS-10)', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    $integrante = integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15);
+    $integrante['documentos']['hoja_preregistro'] = true;
+
+    $response = registrarPareja($capturador, altaDePareja(['integrantes' => [$integrante, integranteDeAlta('Luis', 'Martínez', null, 16)]]));
+
+    $response->assertCreated()->assertJsonMissingPath('data.integrantes.0.documentos.hoja_preregistro');
 });
 
 it('consulta la mesa, el concurso y las categorías una sola vez por alta', function () {
@@ -505,8 +434,30 @@ it('avisa si un integrante se llama igual que otro inscrito, sin importar acento
 
     $response->assertCreated()->assertJsonPath('avisos', [[
         'codigo' => 'nombre_duplicado',
-        'mensaje' => 'JOSE PEREZ LOPEZ ya está inscrito en otra pareja; revisa que no sea la misma persona.',
+        'mensaje' => 'El integrante 1 (JOSE PEREZ LOPEZ) ya está inscrito en otra pareja; revisa que no sea la misma persona.',
     ]]);
+});
+
+it('avisa nombre_duplicado una vez por integrante y dice cuál, aunque los dos se llamen igual', function () {
+    ['capturador' => $capturador] = escenarioDeAlta();
+    registrarPareja($capturador, altaDePareja(['integrantes' => [
+        integranteDeAlta('Ana', 'Cruz', null, 15),
+        integranteDeAlta('Luis', 'Martínez', null, 16),
+    ]]))->assertCreated();
+
+    $response = registrarPareja($capturador, altaDePareja([
+        'numero_tarjeta' => 252,
+        'integrantes' => [
+            integranteDeAlta('Ana', 'Cruz', null, 15),
+            integranteDeAlta('Ana', 'Cruz', null, 16),
+        ],
+    ]));
+
+    $response->assertCreated()->assertJsonPath('avisos', [
+        ['codigo' => 'integrantes_repetidos', 'mensaje' => 'Los dos integrantes se llaman igual (Ana Cruz); revisa que no sea la misma persona.'],
+        ['codigo' => 'nombre_duplicado', 'mensaje' => 'El integrante 1 (Ana Cruz) ya está inscrito en otra pareja; revisa que no sea la misma persona.'],
+        ['codigo' => 'nombre_duplicado', 'mensaje' => 'El integrante 2 (Ana Cruz) ya está inscrito en otra pareja; revisa que no sea la misma persona.'],
+    ]);
 });
 
 it('devuelve la misma pareja con 200 si se repite la Idempotency-Key con los mismos datos', function () {

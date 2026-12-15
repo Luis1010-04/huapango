@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Models\Categoria;
 use App\Models\Integrante;
 use App\Models\Pareja;
 use Illuminate\Http\Request;
@@ -27,9 +26,9 @@ final class ParejaResource extends JsonResource
         return [
             'folio' => $this->folio,
             'estado_inscripcion' => $this->estado_inscripcion->value,
-            'estilo' => $this->estilo === null ? null : ['clave' => $this->estilo->clave, 'nombre' => $this->estilo->nombre],
-            'categoria' => self::categoria($this->categoria),
-            'categoria_calculada' => self::categoria($this->categoriaCalculada),
+            'estilo' => ClaveYNombre::de($this->estilo),
+            'categoria' => ClaveYNombre::de($this->categoria),
+            'categoria_calculada' => ClaveYNombre::de($this->categoriaCalculada),
             'categoria_origen' => $this->categoria_origen->value,
             'categoria_observacion' => $this->categoria_observacion,
             'promedio_edad' => (float) $this->promedio_edad,
@@ -46,25 +45,16 @@ final class ParejaResource extends JsonResource
                 'apellido_paterno' => $integrante->apellido_paterno,
                 'apellido_materno' => $integrante->apellido_materno,
                 'edad' => $integrante->edad,
-                'categoria' => self::categoria($integrante->categoriaEdad),
+                'categoria' => ClaveYNombre::de($integrante->categoriaEdad),
                 'documentos' => [
                     'acta' => $integrante->doc_acta,
                     'curp' => $integrante->doc_curp,
                     'ine' => $integrante->doc_ine,
                     'foto' => $integrante->doc_foto,
-                    'hoja_preregistro' => $integrante->doc_hoja_preregistro,
                 ],
                 'firma_tutor' => $integrante->firma_tutor,
             ])->all(),
             'registrada_at' => $this->created_at?->toIso8601ZuluString(),
         ];
-    }
-
-    /**
-     * @return array{clave: string, nombre: string}|null
-     */
-    private static function categoria(?Categoria $categoria): ?array
-    {
-        return $categoria === null ? null : ['clave' => $categoria->clave, 'nombre' => $categoria->nombre];
     }
 }

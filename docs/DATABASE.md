@@ -1,6 +1,6 @@
 # Diseño de base de datos — Ciclo 1
 
-Versión 0.4 · 1-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.6 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
+Versión 0.5 · 15-dic-2026 · Complementa [`SRS.md`](SRS.md) v1.7 (§5.3, §6) y [`adr/0001`](adr/0001-stack-laravel-postgres-docker.md).
 Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seeders en `api/database/seeders/`. Este documento describe el esquema implementado; las pruebas que lo demuestran están en `api/tests/Feature/BaseDeDatos/`, `api/tests/Feature/CatalogoSeederTest.php` y `api/tests/Concurrencia/`.
 
 ## 1. Convenciones
@@ -13,7 +13,7 @@ Motor: PostgreSQL 17. Migraciones de Laravel en `api/database/migrations/`; seed
 - Texto normalizado (`*_norm`): minúsculas, sin acentos, cada racha de blancos (espacio, tabulador, salto de línea, NBSP) convertida en un espacio y sin blancos en los extremos. Son **columnas generadas** por la base con `normalizar_texto()` (§2). Sirven para duplicados, sugerencias y repartir bloques.
 - Las restricciones tienen nombre explícito (`users_capturador_mesa_check`, `parejas_tarjeta_activa_unique`…) para que los errores digan qué regla se violó. Los triggers que hacen de restricción empiezan su mensaje con su nombre (`mesas_fuera_de_reserva: …`).
 - "No vacío" en un `CHECK` se escribe `x ~ '\S'` (al menos un carácter que no sea blanco): `btrim(x) <> ''` solo quita el espacio y dejaría pasar un tabulador o un NBSP.
-- **Cambios de esquema:** mientras no haya nada desplegado, se edita la migración original (y se recrea la base con `make fresh`); cuando exista una base real, solo migraciones nuevas. Por eso la migración de `users` se editó y se renombró para correr después de `mesas` (llave `users.mesa_id`).
+- **Cambios de esquema:** mientras no haya nada desplegado, se edita la migración original (y se recrea la base con `make fresh`); cuando exista una base real, solo migraciones nuevas. Por eso la migración de `users` se editó y se renombró para correr después de `mesas` (llave `users.mesa_id`). Única excepción hasta hoy: la marca de la hoja de pre-registro (SRS v1.7) se quitó con una migración propia, con su reversa, para que las bases de desarrollo con parejas no tengan que recrearse (`make migrate`).
 
 ## 2. Extensiones y funciones
 - `unaccent` (normalizar), `pg_trgm` (sugerencias y duplicados) y `btree_gist` (evitar rangos traslapados). Se activan en la primera migración; vienen en la imagen oficial.
@@ -108,7 +108,7 @@ Restricciones adicionales: una `preregistrada` no tiene tarjeta (no consume núm
 **Corrección del número de tarjeta:** es un `UPDATE` de `tarjeta_id` (el número anterior queda libre). La acción que la haga escribe en la bitácora el valor anterior y el nuevo, con motivo. No hay tabla de anuladas.
 
 ### integrantes
-`id`, `concurso_id`, `pareja_id`, `posicion` (1 o 2), **`nombres`, `apellido_paterno`, `apellido_materno`** (nulo), `nombre_norm` (generada con los tres campos), `edad`, `categoria_edad_id` (por la edad propia), y marcas: `doc_acta`, `doc_curp`, `doc_ine`, `doc_foto`, `doc_hoja_preregistro`, `firma_tutor`. Único `(pareja_id, posicion)`. `edad` entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías). `nombres` y `apellido_paterno` no vacíos (`~ '\S'`).
+`id`, `concurso_id`, `pareja_id`, `posicion` (1 o 2), **`nombres`, `apellido_paterno`, `apellido_materno`** (nulo), `nombre_norm` (generada con los tres campos), `edad`, `categoria_edad_id` (por la edad propia), y marcas: `doc_acta`, `doc_curp`, `doc_ine`, `doc_foto`, `firma_tutor`. Único `(pareja_id, posicion)`. `edad` entre 0 y 120 (el mínimo de 6 lo valida la regla de categorías). `nombres` y `apellido_paterno` no vacíos (`~ '\S'`).
 La pareja y la categoría por edad son del mismo concurso que el integrante: llaves compuestas `(concurso_id, pareja_id) → parejas (concurso_id, id)` y `(concurso_id, categoria_edad_id) → categorias (concurso_id, id)`.
 
 ### contadores
@@ -141,8 +141,8 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 `registrada` → `documentos_verificados` → `hoja_impresa` → `confirmada` → `pagada` (la caja, ciclo 2). Existe también `preregistrada` (importación, ciclo 2).
 - Solo se edita datos en `registrada` y `documentos_verificados`.
 - `documentos_verificados` exige que **cada integrante** tenga sus documentos:
-  - menor de 18: acta, CURP, foto, hoja de pre-registro (si hubo pre-registro) y **firma de tutor**;
-  - 18 o más: INE, foto y hoja de pre-registro (si hubo pre-registro).
+  - menor de 18 (Infantil y Juvenil): acta, CURP, foto y **firma de tutor**;
+  - 18 o más (Adulto): INE y foto.
 - Todo cambio de estado escribe en la bitácora.
 
 ## 6. Índices
@@ -150,6 +150,7 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 - Único parcial `parejas (tarjeta_id) WHERE estado = 'activa'` y `concursos (activo) WHERE activo`.
 - Únicos `parejas (registrada_por, idempotency_key)` y `parejas (concurso_id, id)`.
 - GIN con `pg_trgm` en `integrantes.nombre_norm`, `parejas.municipio_norm` y `parejas.grupo_norm`.
+- **Búsqueda del listado** (`GET /parejas?q=`, [`API.md`](API.md) §4.4): usa las columnas `*_norm` que ya existen y `normalizar_texto()`, sin extensiones ni columnas nuevas. Une los datos de la pareja en un texto y busca cada palabra con `strpos()`, sin índice: con unas 800 parejas por concurso basta, y el texto del usuario es literal (no hay comodines que escapar). Si el volumen creciera mucho, la alternativa es `LIKE` con `ESCAPE` sobre los índices de trigramas.
 - `bitacora (entidad, entidad_id)` y `bitacora (created_at)`.
 
 ## 7. Invariantes que la base debe garantizar
@@ -178,7 +179,7 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 - **Mesas:** una por categoría: Infantil 1–250, Juvenil 251–500, Adulto 501–750.
 - **Tarjetas:** 1–800. Se crean las que falten según los rangos de las mesas y la reserva guardados en la base; 751–800 con `mesa_id` nulo (reserva central). Las existentes no se tocan; si alguna ya no coincide con el rango de su mesa, el seeder lo avisa sin corregirla (§4, `tarjetas`).
 - **Usuarios de desarrollo (`DevelopmentSeeder`):** uno por cada rol (administrador técnico, encargado, organizador, auditor, jurado, maestro de ceremonia, cobrador) y **tres capturadores**, uno por mesa. PIN **aleatorio** de 6 dígitos en cada corrida (nunca fijo en el código) y un token `swagger-dev` con las habilidades de su rol. Imprime usuario, rol, mesa, PIN y token. Llamado directamente, se niega fuera de `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`.
-- Datos de parejas de prueba: opcionales, con faker `es_MX` (factories en `api/database/factories/`).
+- **Parejas de demostración (`ParejasDemoSeeder`):** 50 parejas ficticias, opcionales: ningún otro seeder las crea. Solo con `APP_ENV=local` y a petición (`make seed SEEDER=ParejasDemoSeeder`; [`API.md`](API.md) §7). Nombres inventados y teléfonos `000 xxx xxxx`. Toman las últimas tarjetas libres de cada mesa y folios del contador, como el alta, pero no escriben en la bitácora.
 
 ## 10. Pendientes
 - **Cadena de hash de la bitácora** (`hash_anterior`, `hash`), resistente a inserciones concurrentes con `pg_advisory_xact_lock` por concurso.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions\Inscripcion;
 
+use App\Domain\Inscripcion\AvisoDeTarjeta;
 use App\Exceptions\ProblemaHttp;
 
 /**
@@ -31,7 +32,7 @@ final class TarjetaNoDisponible extends ProblemaHttp
             'tarjeta_de_reserva',
             'Tarjeta de la reserva central',
             'Los números de la reserva central solo los asigna el encargado del evento. No se registró la pareja.',
-            errores: ['numero_tarjeta' => ["La tarjeta {$numero} es de la reserva central; toma otra."]],
+            errores: ['numero_tarjeta' => [AvisoDeTarjeta::mensajeDeReserva($numero)]],
         );
     }
 

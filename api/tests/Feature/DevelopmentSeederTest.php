@@ -63,6 +63,15 @@ it('crea un usuario por cada rol y tres capturadores, uno por mesa', function ()
         ->and($otrosConMesa)->toBe(0);
 });
 
+it('da a cada usuario un nombre para mostrar, distinto del de los demás', function () {
+    sembrarComoEnDesarrollo(DevelopmentSeeder::class);
+
+    $nombres = User::query()->pluck('nombre');
+
+    expect($nombres->filter(fn (string $nombre) => trim($nombre) !== ''))->toHaveCount(10)
+        ->and($nombres->unique())->toHaveCount(10);
+});
+
 it('imprime para cada usuario un PIN de 6 dígitos válido y un token swagger-dev que lo autentica', function () {
     $credenciales = sembrarComoEnDesarrollo(DevelopmentSeeder::class);
 

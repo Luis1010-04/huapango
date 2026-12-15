@@ -3,6 +3,7 @@
 use App\Enums\Accion;
 use App\Enums\Modulo;
 use App\Http\Controllers\Acceso\AuthController;
+use App\Http\Controllers\Inscripcion\ConsultaDeParejasController;
 use App\Http\Controllers\Inscripcion\ParejaController;
 use App\Http\Middleware\ExigirPermiso;
 use App\Http\Middleware\SinCache;
@@ -41,4 +42,12 @@ Route::middleware('auth:sanctum')->prefix('parejas')->name('parejas.')->group(fu
     Route::post('/', [ParejaController::class, 'registrar'])
         ->middleware(ExigirPermiso::para(Modulo::Inscripciones, Accion::Crear))
         ->name('registrar');
+
+    // Datos personales, también de menores: las respuestas no se guardan en caché.
+    Route::middleware([SinCache::class, ExigirPermiso::para(Modulo::Inscripciones, Accion::Ver)])->group(function () {
+        Route::get('/', [ConsultaDeParejasController::class, 'listar'])->name('listar');
+        Route::get('{folio}', [ConsultaDeParejasController::class, 'mostrar'])
+            ->where('folio', '[A-Za-z0-9._-]+')
+            ->name('mostrar');
+    });
 });

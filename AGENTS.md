@@ -75,7 +75,7 @@ docker compose exec app php artisan boost:update
 - Cada ruta nueva lleva `auth:sanctum` y declara su permiso de la **tabla central** con `ExigirPermiso::para(Modulo::..., Accion::...)`: los roles se autorizan ahí (`api/app/Domain/Acceso/MatrizPermisos.php`, la matriz del SRS §7), nunca con `if ($user->role === ...)` sueltos. Ver [`docs/API.md`](docs/API.md) §6. Una prueba falla si una ruta no lo hace.
 - Autenticación **solo por token por dispositivo** (`Authorization: Bearer`). Sin sesiones ni cookies de SPA.
 - Un capturador solo ve y modifica **parejas de su mesa**.
-- `403` para rol sin permiso, `401` sin token. Nunca `404` para ocultar permisos salvo recursos de otra mesa.
+- `403` para rol sin permiso, `401` sin token. Nunca `404` para ocultar permisos, salvo una pareja fuera del alcance del usuario (de otra mesa, o dada de baja si su rol no las ve).
 - PIN: hash con el `Hash` de Laravel, límite de intentos y bloqueo temporal; mensajes de error que no revelan si el usuario existe.
 - Nunca registres PIN, tokens ni datos personales completos en logs.
 - **Nunca subas secretos.** `.env` y `api/.env` están en `.gitignore`; los dos `.env.example` solo traen valores de ejemplo.

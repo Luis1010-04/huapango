@@ -3,13 +3,20 @@
 use App\Enums\Rol;
 use App\Models\Categoria;
 use App\Models\Concurso;
+use App\Models\Estilo;
+use App\Models\Integrante;
 use App\Models\Mesa;
+use App\Models\Pareja;
+use App\Models\Tarjeta;
 use App\Models\User;
+use Database\Factories\ParejaFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 /*
@@ -57,6 +64,35 @@ pest()->extend(TestCase::class)
 function esperarRechazo(string $restriccion, Closure $accion): void
 {
     expect(fn () => DB::transaction($accion))->toThrow(QueryException::class, $restriccion);
+}
+
+/**
+ * Ruta de un archivo de docs/, que vive en la raíz del monorepo, fuera de api/. En CI está en el
+ * checkout; en Docker, el servicio app lo monta de solo lectura en /var/www/docs (docker-compose.yml).
+ * Si falta, la prueba falla diciendo cómo arreglarlo (no con un error de archivo ni omitiéndose).
+ */
+function rutaEnDocs(string $archivo): string
+{
+    $ruta = dirname(__DIR__, 2).'/docs/'.$archivo;
+
+    if (! is_file($ruta)) {
+        Assert::fail(
+            "No encuentro docs/{$archivo} (buscado en {$ruta}). Las pruebas que comparan el código con los "
+            .'documentos leen docs/ de la raíz del monorepo. En Docker, el servicio app lo monta en '
+            .'/var/www/docs (docker-compose.yml): si el contenedor se creó antes de ese montaje, recréalo '
+            .'con `make up`.',
+        );
+    }
+
+    return $ruta;
+}
+
+/**
+ * Texto de un archivo de docs/ (ver rutaEnDocs()).
+ */
+function documentoDeDocs(string $archivo): string
+{
+    return (string) file_get_contents(rutaEnDocs($archivo));
 }
 
 /** PIN de los usuarios de las pruebas de acceso (se pasa como password: el modelo lo guarda con hash). */
@@ -128,6 +164,111 @@ function mesasDeUnConcurso2027(): array
     }
 
     return $mesas;
+}
+
+/**
+ * Concurso 2027 con el estilo "huasteco", las tarjetas 251 y 252 (mesa Juvenil), 10 (mesa Infantil)
+ * y 760 (sin mesa, en la reserva central 751–800 del concurso), y un capturador de la mesa Juvenil.
+ *
+ * @return array{capturador: User, concurso: Concurso, mesas: array<string, Mesa>}
+ */
+function escenarioDeAlta(): array
+{
+    $mesas = mesasDeUnConcurso2027();
+    $concurso = Concurso::query()->findOrFail($mesas['juvenil']->concurso_id);
+    Estilo::factory()->create(['concurso_id' => $concurso->id, 'clave' => 'huasteco', 'nombre' => 'Huasteco']);
+
+    foreach ([251 => 'juvenil', 252 => 'juvenil', 10 => 'infantil'] as $numero => $mesa) {
+        Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => $numero, 'mesa_id' => $mesas[$mesa]->id]);
+    }
+    Tarjeta::factory()->create(['concurso_id' => $concurso->id, 'numero' => 760, 'mesa_id' => null]);
+
+    return [
+        'capturador' => User::factory()->capturador($mesas['juvenil'])->create(),
+        'concurso' => $concurso,
+        'mesas' => $mesas,
+    ];
+}
+
+/**
+ * Pareja registrada en esa mesa con sus dos integrantes, Ana Sofía Hernández Ruiz (13) y Luis Martínez
+ * (14), cuya categoría por edad es la de la mesa.
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function parejaDeMesa(Mesa $mesa, array $atributos = [], ?ParejaFactory $factory = null): Pareja
+{
+    $pareja = ($factory ?? Pareja::factory())->enMesa($mesa)->create($atributos);
+
+    foreach ([1 => ['Ana Sofía', 'Hernández', 'Ruiz', 13], 2 => ['Luis', 'Martínez', null, 14]] as $posicion => [$nombres, $paterno, $materno, $edad]) {
+        Integrante::factory()->for($pareja)->create([
+            'posicion' => $posicion, 'nombres' => $nombres, 'apellido_paterno' => $paterno, 'apellido_materno' => $materno,
+            'edad' => $edad, 'categoria_edad_id' => $mesa->categoria_id,
+        ]);
+    }
+
+    return $pareja;
+}
+
+/**
+ * Los cinco roles que consultan parejas y los tres que no (docs/SRS.md §7, M03).
+ */
+const ROLES_QUE_CONSULTAN_PAREJAS = [Rol::Capturador, Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador];
+
+const ROLES_SIN_CONSULTA_DE_PAREJAS = [Rol::AdministradorTecnico, Rol::Jurado, Rol::MaestroCeremonia];
+
+/**
+ * Cuerpo válido del alta: pareja Juvenil (15 y 16 años) con la tarjeta 251. $cambios reemplaza
+ * campos de primer nivel.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function altaDePareja(array $cambios = []): array
+{
+    return array_replace([
+        'estilo' => 'huasteco',
+        'integrantes' => [
+            integranteDeAlta('Ana Sofía', 'Hernández', 'Ruiz', 15),
+            integranteDeAlta('Luis', 'Martínez', null, 16),
+        ],
+        'municipio' => 'Huejutla de Reyes',
+        'grupo' => null,
+        'telefono' => '771 123 4567',
+        'observaciones' => null,
+        'numero_tarjeta' => 251,
+    ], $cambios);
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function integranteDeAlta(string $nombres, string $apellidoPaterno, ?string $apellidoMaterno, int $edad): array
+{
+    return [
+        'nombres' => $nombres,
+        'apellido_paterno' => $apellidoPaterno,
+        'apellido_materno' => $apellidoMaterno,
+        'edad' => $edad,
+        'documentos' => ['acta' => true, 'curp' => true, 'foto' => true],
+        'firma_tutor' => $edad < 18,
+    ];
+}
+
+/**
+ * POST /parejas con el token del usuario (habilidades de su rol, o las dadas) y la Idempotency-Key
+ * dada o, si no se indica, una nueva (es obligatoria).
+ *
+ * @param  array<string, mixed>  $cuerpo
+ * @param  list<string>|null  $habilidades
+ */
+function registrarPareja(User $usuario, array $cuerpo, ?string $idempotencyKey = null, ?array $habilidades = null): TestResponse
+{
+    app('auth')->forgetGuards();
+
+    return test()->withToken(tokenDe($usuario, $habilidades))->postJson('/api/v1/parejas', $cuerpo, [
+        'Idempotency-Key' => $idempotencyKey ?? (string) Str::uuid(),
+    ]);
 }
 
 /**

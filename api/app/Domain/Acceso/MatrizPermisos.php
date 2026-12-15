@@ -18,7 +18,7 @@ use LogicException;
  * 1. Esta tabla dice qué puede hacer cada rol en todo el sistema (SRS §7).
  * 2. HABILIDADES dice qué habilidad de token exige cada permiso en el ciclo actual. Un permiso sin
  *    habilidad no tiene endpoints todavía y se niega a todos. Los tokens reciben las habilidades
- *    de Rol::habilidades(): en el ciclo 1 solo el capturador trae alguna (docs/API.md §6).
+ *    de Rol::habilidades() (docs/API.md §6).
  *
  * Las notas entre paréntesis del SRS (p. ej. "su mesa" del capturador) son reglas finas: las
  * aplica la Policy de cada endpoint, no esta tabla. Sin superusuario: el ADT no tiene Gate::before.
@@ -53,11 +53,14 @@ final class MatrizPermisos
     ];
 
     /**
-     * Habilidad de token que exige cada permiso en el ciclo actual (docs/API.md §6). Las lecturas de la
-     * captura (catálogos, su mesa, tarjetas, parejas de su mesa) piden registro:leer.
+     * Habilidad de token que exige cada permiso en el ciclo actual (docs/API.md §6). Las lecturas
+     * (catálogos, su mesa, tarjetas, parejas) piden registro:leer.
      *
      * Ojo con configuracion.ver: el capturador lo tiene "solo para lo que necesita la captura". Un
      * endpoint que exponga más configuración (rubros, premios) debe negarle el acceso en su Policy.
+     *
+     * Ojo con inscripciones.ver: ENC, ORG, AUD y COB también traen registro:leer. Un endpoint nuevo
+     * que lo declare debe aplicar Pareja::visiblePara() y el perfil del rol (Rol::perfilDePareja()).
      *
      * @var array<string, string>
      */

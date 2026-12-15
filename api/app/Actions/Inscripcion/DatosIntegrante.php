@@ -19,7 +19,6 @@ final readonly class DatosIntegrante
         public bool $docCurp,
         public bool $docIne,
         public bool $docFoto,
-        public bool $docHojaPreregistro,
         public bool $firmaTutor,
     ) {}
 }

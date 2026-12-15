@@ -28,7 +28,7 @@ Versión 1.0 · 28-nov-2026 · Alineado con `SRS.md` v1.2 y la convocatoria del 
 |---|---|
 | **Pre-registro** | Registro en línea (Google Forms) hecho antes del evento. Llega al sistema como archivo CSV, sin número de tarjeta. |
 | **CSV** | Archivo de texto con datos en columnas, que abre Excel. Se usa para importar el pre-registro y para exportar los certificados. |
-| **Hoja de pre-registro** | Comprobante impreso del formulario en línea que la pareja lleva a la mesa. |
+| **Hoja de pre-registro** | Comprobante impreso del formulario en línea. No es un documento requerido: el sistema no la pide ni la marca. |
 | **Mesa de inscripción** | Puesto donde se registra a las parejas. Hay **tres, una por categoría**; el estilo se elige en el formulario. |
 | **Capturador (CAP)** | Persona que atiende una mesa y registra a las parejas. |
 | **Tarjeta** | Tarjeta física preimpresa con el **número de pareja**. La portan los participantes y es la identificación en todo el evento. |
@@ -36,7 +36,7 @@ Versión 1.0 · 28-nov-2026 · Alineado con `SRS.md` v1.2 y la convocatoria del 
 | **Rango de tarjetas** | Bloque de números repartido a cada mesa para evitar duplicados. Hay además una reserva central. |
 | **Origen de la categoría** | Marca de quién fijó la categoría: "definida por sistema" o "definida por capturador" (con observación obligatoria). |
 | **Regla de categoría** | Se promedia la edad de los dos integrantes; si alguno excede el límite de esa categoría, se toma la del integrante mayor (ej. 16 y 18 años → Adulto). |
-| **Documentos requeridos** | Infantil y juvenil: acta, CURP, foto y hoja de pre-registro. Adulto: INE, foto y hoja de pre-registro. El sistema solo marca "recibido"; no guarda copias. |
+| **Documentos requeridos** | Infantil y juvenil: acta, CURP y foto. Adulto: INE y foto. El sistema solo marca "recibido"; no guarda copias. |
 | **Firma de tutor** | Firma del padre, madre o tutor de todo integrante menor de 18 años. |
 | **Hoja de confirmación y pago** | Hoja impresa con los datos de la pareja, su número y la cuota. La firma el participante y se usa en la caja. |
 | **Cuota de inscripción** | $300 por pareja, pagada de forma presencial. |
