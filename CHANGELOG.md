@@ -116,6 +116,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   nombre completo, sin distinguir acentos ni mayúsculas (RF-INS-12).
 - La previsualización avisa `tarjeta_de_reserva` si el número cae en la reserva central del concurso; el alta lo sigue
   rechazando con `422` y el mismo código.
+- Fuera de producción, leer una relación de Eloquent que no se cargó lanza una excepción (`Model::preventLazyLoading()`): una consulta por fila (N+1) hace fallar las pruebas. En el perfil `evento` no se bloquea.
 
 ### Changed
 
