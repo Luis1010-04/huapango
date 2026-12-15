@@ -10,8 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Cache-Control: no-store en la respuesta, sea éxito o error: ningún navegador ni proxy la guarda.
- * Va en /auth/login, cuya respuesta trae el token. Se declara antes del límite de peticiones para
- * que el 429 también lo lleve.
+ * Va en /auth/login, cuya respuesta trae el token, y en la consulta de parejas, que trae datos
+ * personales. Se declara antes del límite de peticiones para que el 429 también lo lleve.
  */
 final class SinCache
 {

@@ -36,7 +36,7 @@ it('devuelve al capturador con su mesa y las habilidades de su token', function 
     ]]);
 });
 
-it('responde a cualquier rol, sin mesa ni habilidades salvo el capturador', function (Rol $rol) {
+it('responde a cualquier rol, sin mesa salvo el capturador y con las habilidades de su token', function (Rol $rol) {
     $token = tokenDe(usuarioConRol($rol));
 
     $response = $this->withToken($token)->getJson('/api/v1/auth/me');
@@ -44,7 +44,7 @@ it('responde a cualquier rol, sin mesa ni habilidades salvo el capturador', func
     $response->assertOk()
         ->assertJsonPath('data.rol', $rol->value)
         ->assertJsonPath('data.mesa', null)
-        ->assertJsonPath('data.habilidades', []);
+        ->assertJsonPath('data.habilidades', $rol->habilidades());
 })->with(rolesComoDataset(array_values(array_filter(Rol::cases(), fn (Rol $rol) => $rol !== Rol::Capturador))));
 
 it('responde 401 no_autenticado sin token o con un token que no existe', function (?string $token) {

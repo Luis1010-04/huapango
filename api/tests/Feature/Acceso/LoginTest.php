@@ -49,7 +49,7 @@ it('inicia sesión y devuelve un token del dispositivo con las habilidades del c
         ->and($capturador->fresh()?->ultimo_acceso_at?->toIso8601ZuluString())->toBe('2027-02-05T10:00:00Z');
 });
 
-it('da un token sin habilidades ni mesa a los roles que no son capturador', function (Rol $rol) {
+it('da a los roles que no son capturador un token sin mesa, con registro:leer solo si consultan parejas', function (Rol $rol, array $habilidades) {
     usuarioConRol($rol, ['username' => 'persona', 'password' => PIN_CORRECTO]);
 
     $response = intentarLogin('persona', PIN_CORRECTO);
@@ -57,9 +57,17 @@ it('da un token sin habilidades ni mesa a los roles que no son capturador', func
     $response->assertOk()
         ->assertJsonPath('data.usuario.rol', $rol->value)
         ->assertJsonPath('data.usuario.mesa', null)
-        ->assertJsonPath('data.usuario.habilidades', []);
-    expect(PersonalAccessToken::findToken((string) $response->json('data.token'))?->abilities)->toBe([]);
-})->with(rolesComoDataset(array_values(array_filter(Rol::cases(), fn (Rol $rol) => $rol !== Rol::Capturador))));
+        ->assertJsonPath('data.usuario.habilidades', $habilidades);
+    expect(PersonalAccessToken::findToken((string) $response->json('data.token'))?->abilities)->toBe($habilidades);
+})->with([
+    'encargado_evento' => [Rol::EncargadoEvento, ['registro:leer']],
+    'organizador' => [Rol::Organizador, ['registro:leer']],
+    'auditor' => [Rol::Auditor, ['registro:leer']],
+    'cobrador' => [Rol::Cobrador, ['registro:leer']],
+    'administrador_tecnico' => [Rol::AdministradorTecnico, []],
+    'jurado' => [Rol::Jurado, []],
+    'maestro_ceremonia' => [Rol::MaestroCeremonia, []],
+]);
 
 it('acepta el usuario con mayúsculas o espacios alrededor', function () {
     usuarioConRol(Rol::Auditor, ['username' => 'auditor', 'password' => PIN_CORRECTO]);

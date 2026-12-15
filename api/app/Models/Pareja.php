@@ -10,7 +10,9 @@ use App\Enums\OrigenCategoria;
 use App\Enums\OrigenRegistro;
 use Database\Factories\ParejaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +67,37 @@ class Pareja extends Model
             'diferencia_edad' => 'integer',
             'inactivada_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Solo las parejas que el usuario puede ver (docs/SRS.md §7): el capturador, las de su mesa; las
+     * dadas de baja, solo ENC y AUD. La mesa sale del usuario, nunca de la petición. Es la misma regla
+     * que esVisiblePara(); si el rol consulta parejas o no, lo decide antes el permiso de la ruta.
+     *
+     * @param  Builder<Pareja>  $consulta
+     */
+    #[Scope]
+    protected function visiblePara(Builder $consulta, User $usuario): void
+    {
+        if ($usuario->role->requiereMesa()) {
+            // Sin mesa no ve ninguna (la base no lo permite): where(..., null) buscaría las que no tienen mesa.
+            $consulta->where('parejas.mesa_id', $usuario->mesa_id ?? 0);
+        }
+
+        if (! $usuario->role->veParejasInactivas()) {
+            $consulta->where('parejas.estado', EstadoPareja::Activa);
+        }
+    }
+
+    /**
+     * Si el usuario puede ver esta pareja: la regla de visiblePara() para una ya cargada.
+     */
+    public function esVisiblePara(User $usuario): bool
+    {
+        $deSuMesa = ! $usuario->role->requiereMesa()
+            || ($usuario->mesa_id !== null && $this->mesa_id === $usuario->mesa_id);
+
+        return $deSuMesa && ($this->estado === EstadoPareja::Activa || $usuario->role->veParejasInactivas());
     }
 
     /**

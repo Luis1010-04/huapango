@@ -12,10 +12,7 @@ use App\Http\Requests\Inscripcion\RegistrarParejaRequest;
 use App\Http\Resources\AvisoResource;
 use App\Http\Resources\ParejaResource;
 use App\Http\Resources\PrevisualizacionParejaResource;
-use App\Models\User;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\PersonalAccessToken;
 use OpenApi\Attributes as OA;
@@ -171,19 +168,5 @@ final class ParejaController extends Controller
             ->additional(['avisos' => AvisoResource::lista($registro->avisos)])
             ->response()
             ->setStatusCode($registro->repetida ? 200 : 201);
-    }
-
-    /**
-     * @throws AuthenticationException
-     */
-    private function usuarioAutenticado(Request $request): User
-    {
-        $usuario = $request->user();
-
-        if (! $usuario instanceof User) {
-            throw new AuthenticationException;
-        }
-
-        return $usuario;
     }
 }

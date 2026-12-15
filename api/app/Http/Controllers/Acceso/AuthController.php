@@ -10,7 +10,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Acceso\LoginRequest;
 use App\Http\Resources\SesionResource;
 use App\Http\Resources\UsuarioActualResource;
-use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -131,19 +130,5 @@ final class AuthController extends Controller
         $usuario->loadMissing('mesa.categoria');
 
         return new UsuarioActualResource($usuario);
-    }
-
-    /**
-     * @throws AuthenticationException
-     */
-    private function usuarioAutenticado(Request $request): User
-    {
-        $usuario = $request->user();
-
-        if (! $usuario instanceof User) {
-            throw new AuthenticationException;
-        }
-
-        return $usuario;
     }
 }

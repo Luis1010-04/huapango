@@ -11,9 +11,9 @@ use Tests\TestCase;
 
 /*
  * El middleware "permiso" exige las dos capas: el permiso del rol en la tabla central y la
- * habilidad del token para ese permiso en el ciclo actual. Aún no hay endpoints de dominio: las
- * rutas se registran solo para esta prueba, con el permiso que declarará cada endpoint de
- * docs/API.md §3.
+ * habilidad del token para ese permiso en el ciclo actual. Las rutas se registran solo para esta
+ * prueba, con el permiso que declara cada endpoint de docs/API.md §3: así se prueba la capa sola, sin
+ * la Policy de cada endpoint.
  */
 
 beforeEach(function () {
@@ -86,18 +86,21 @@ it('responde 403 al capturador en las lecturas si su token no trae registro:leer
     $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
 })->with('lecturas de la captura');
 
-it('responde 403 a ENC, ORG, AUD y COB en las lecturas de la captura en este ciclo', function (Rol $rol, string $ruta) {
+it('deja a ENC, ORG, AUD y COB leer en M03 y, en M01, solo a los que la tabla les da V', function (Rol $rol, int $estadoEnConfiguracion) {
     $token = tokenDe(usuarioConRol($rol));
 
-    $response = $this->withToken($token)->getJson($ruta);
-
-    $response->assertForbidden()->assertJson(['codigo' => 'sin_permiso']);
-})->with(rolesComoDataset([Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador]))
-    ->with('lecturas de la captura');
+    $this->withToken($token)->getJson('/api/v1/prueba-permiso/parejas')->assertNoContent();
+    $this->withToken($token)->getJson('/api/v1/prueba-permiso/catalogos/estilos')->assertStatus($estadoEnConfiguracion);
+})->with([
+    'encargado_evento' => [Rol::EncargadoEvento, 204],
+    'organizador' => [Rol::Organizador, 204],
+    'auditor' => [Rol::Auditor, 403],
+    'cobrador' => [Rol::Cobrador, 403],
+]);
 
 it('niega a ENC, ORG, AUD y COB por la habilidad del token aunque la tabla les dé V en inscripciones', function (Rol $rol) {
     $usuario = usuarioConRol($rol);
-    $token = tokenDe($usuario);
+    $token = tokenDe($usuario, habilidades: []);
 
     $response = $this->withToken($token)->getJson('/api/v1/prueba-permiso/parejas');
 

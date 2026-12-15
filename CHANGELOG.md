@@ -117,6 +117,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - La previsualización avisa `tarjeta_de_reserva` si el número cae en la reserva central del concurso; el alta lo sigue
   rechazando con `422` y el mismo código.
 - Fuera de producción, leer una relación de Eloquent que no se cargó lanza una excepción (`Model::preventLazyLoading()`): una consulta por fila (N+1) hace fallar las pruebas. En el perfil `evento` no se bloquea.
+- `GET /parejas/{folio}`: detalle de una pareja registrada (SRS §7, M03). El capturador ve las de su mesa; el encargado del evento, el organizador, el auditor y el cobrador, todas; las dadas de baja, solo el encargado y el auditor (`ParejaPolicy`, `Pareja::visiblePara()`). Una pareja fuera del alcance del usuario responde `404`, igual que un folio que no existe. El organizador y el cobrador reciben el perfil reducido: sin teléfono, observaciones, observación de la categoría, quién registró, documentos ni firma de tutor. Respuestas con `Cache-Control: no-store`.
 
 ### Changed
 
@@ -177,6 +178,7 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - El mensaje del aviso `nombre_duplicado` dice a qué integrante se refiere ("El integrante 2 (…) ya está inscrito…");
   antes, si los dos se llamaban igual, salían dos avisos idénticos.
 - La hoja de pre-registro deja de ser un documento de la inscripción (SRS v1.7, RF-INS-10): `documentos` ya no trae `hoja_preregistro` ni la acepta (se ignora si se envía), y una migración con reversa elimina `integrantes.doc_hoja_preregistro`. Las llaves `acta`, `curp`, `ine` y `foto` no cambian. Las bases de desarrollo que ya existen la aplican con `make migrate`.
+- Los tokens del encargado del evento, el organizador, el auditor y el cobrador traen la habilidad `registro:leer` (antes, ninguna), para consultar parejas. Los emitidos antes no la tienen: hay que volver a entrar, o volver a sembrar los usuarios de desarrollo.
 
 ### Fixed
 

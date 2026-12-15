@@ -35,7 +35,31 @@ enum Rol: string
     {
         return match ($this) {
             self::Capturador => ['registro:leer', 'registro:escribir'],
+            self::EncargadoEvento, self::Organizador, self::Auditor, self::Cobrador => ['registro:leer'],
             default => [],
+        };
+    }
+
+    /**
+     * Campos que ve de las parejas que consulta (docs/SRS.md §7). Quien no las consulta tendría el
+     * reducido: el perfil completo se da a propósito.
+     */
+    public function perfilDePareja(): PerfilDePareja
+    {
+        return match ($this) {
+            self::Capturador, self::EncargadoEvento, self::Auditor => PerfilDePareja::Completo,
+            default => PerfilDePareja::Reducido,
+        };
+    }
+
+    /**
+     * Si ve las parejas dadas de baja (docs/SRS.md §7). Para los demás roles no existen.
+     */
+    public function veParejasInactivas(): bool
+    {
+        return match ($this) {
+            self::EncargadoEvento, self::Auditor => true,
+            default => false,
         };
     }
 

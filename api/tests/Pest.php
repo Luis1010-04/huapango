@@ -4,9 +4,12 @@ use App\Enums\Rol;
 use App\Models\Categoria;
 use App\Models\Concurso;
 use App\Models\Estilo;
+use App\Models\Integrante;
 use App\Models\Mesa;
+use App\Models\Pareja;
 use App\Models\Tarjeta;
 use App\Models\User;
+use Database\Factories\ParejaFactory;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -186,6 +189,33 @@ function escenarioDeAlta(): array
         'mesas' => $mesas,
     ];
 }
+
+/**
+ * Pareja registrada en esa mesa con sus dos integrantes, Ana Sofía Hernández Ruiz (13) y Luis Martínez
+ * (14), cuya categoría por edad es la de la mesa.
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function parejaDeMesa(Mesa $mesa, array $atributos = [], ?ParejaFactory $factory = null): Pareja
+{
+    $pareja = ($factory ?? Pareja::factory())->enMesa($mesa)->create($atributos);
+
+    foreach ([1 => ['Ana Sofía', 'Hernández', 'Ruiz', 13], 2 => ['Luis', 'Martínez', null, 14]] as $posicion => [$nombres, $paterno, $materno, $edad]) {
+        Integrante::factory()->for($pareja)->create([
+            'posicion' => $posicion, 'nombres' => $nombres, 'apellido_paterno' => $paterno, 'apellido_materno' => $materno,
+            'edad' => $edad, 'categoria_edad_id' => $mesa->categoria_id,
+        ]);
+    }
+
+    return $pareja;
+}
+
+/**
+ * Los cinco roles que consultan parejas y los tres que no (docs/SRS.md §7, M03).
+ */
+const ROLES_QUE_CONSULTAN_PAREJAS = [Rol::Capturador, Rol::EncargadoEvento, Rol::Organizador, Rol::Auditor, Rol::Cobrador];
+
+const ROLES_SIN_CONSULTA_DE_PAREJAS = [Rol::AdministradorTecnico, Rol::Jurado, Rol::MaestroCeremonia];
 
 /**
  * Cuerpo válido del alta: pareja Juvenil (15 y 16 años) con la tarjeta 251. $cambios reemplaza
