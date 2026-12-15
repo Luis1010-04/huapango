@@ -111,6 +111,7 @@ es `gate`** (ver [`docs/ENTORNO.md`](docs/ENTORNO.md)). PHP 8.4 es la única ver
 ```sh
 make fresh                           # borra la base: catálogos + usuarios de desarrollo
 make seed SEEDER=DevelopmentSeeder   # solo los usuarios, sin borrar la base
+make seed SEEDER=ParejasDemoSeeder   # opcional: 50 parejas ficticias para probar el listado
 ```
 
 Los usuarios de desarrollo (uno por rol y tres capturadores, uno por mesa) solo se crean con `APP_ENV=local`

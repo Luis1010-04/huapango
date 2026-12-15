@@ -179,7 +179,7 @@ Nunca guarda el PIN ni el token, ni el usuario intentado cuando no existe (podr�
 - **Mesas:** una por categoría: Infantil 1–250, Juvenil 251–500, Adulto 501–750.
 - **Tarjetas:** 1–800. Se crean las que falten según los rangos de las mesas y la reserva guardados en la base; 751–800 con `mesa_id` nulo (reserva central). Las existentes no se tocan; si alguna ya no coincide con el rango de su mesa, el seeder lo avisa sin corregirla (§4, `tarjetas`).
 - **Usuarios de desarrollo (`DevelopmentSeeder`):** uno por cada rol (administrador técnico, encargado, organizador, auditor, jurado, maestro de ceremonia, cobrador) y **tres capturadores**, uno por mesa. PIN **aleatorio** de 6 dígitos en cada corrida (nunca fijo en el código) y un token `swagger-dev` con las habilidades de su rol. Imprime usuario, rol, mesa, PIN y token. Llamado directamente, se niega fuera de `APP_ENV=local` y `SEED_PRINT_CREDENTIALS=true`.
-- Datos de parejas de prueba: opcionales, con faker `es_MX` (factories en `api/database/factories/`).
+- **Parejas de demostración (`ParejasDemoSeeder`):** 50 parejas ficticias, opcionales: ningún otro seeder las crea. Solo con `APP_ENV=local` y a petición (`make seed SEEDER=ParejasDemoSeeder`; [`API.md`](API.md) §7). Nombres inventados y teléfonos `000 xxx xxxx`. Toman las últimas tarjetas libres de cada mesa y folios del contador, como el alta, pero no escriben en la bitácora.
 
 ## 10. Pendientes
 - **Cadena de hash de la bitácora** (`hash_anterior`, `hash`), resistente a inserciones concurrentes con `pg_advisory_xact_lock` por concurso.
